@@ -9,7 +9,7 @@
 # NetBirdy
 
 NetBirdy is a self-hosted WireGuard mesh VPN. It is a fork of
-[NetBird](https://github.com/netbirdio/netbird) and keeps the same wire
+[NetBirdy](https://github.com/netbirdio/netbird) and keeps the same wire
 protocol, so existing clients and servers can be moved over without
 re-enrolling every device.
 
@@ -79,13 +79,13 @@ sudo netbirdy up --management-url http://YOUR-SERVER:8081 --setup-key YOUR-KEY
 netbirdy status
 ```
 
-On Linux, the NetBirdy package replaces the NetBird package and keeps
+On Linux, the NetBirdy package replaces the NetBirdy package and keeps
 `/etc/netbird` and `/var/lib/netbird`. See
 [docs/migrating-from-netbird.md](docs/migrating-from-netbird.md).
 
 ## Compatibility
 
-These names and formats intentionally stay compatible with NetBird:
+These names and formats intentionally stay compatible with NetBirdy:
 
 | Item | Why |
 | --- | --- |
@@ -93,7 +93,7 @@ These names and formats intentionally stay compatible with NetBird:
 | `NB_*` and `NETBIRD_*` environment variables | existing configuration |
 | `/etc/netbird`, `/var/lib/netbird`, the `netbird` service and user | in-place upgrades |
 | Wire protocol, REST API, and setup keys | client and server interoperability |
-| `X-Netbird-Fwd-*` headers | forwarded identity protocol |
+| `X-NetBirdy-Fwd-*` headers | forwarded identity protocol |
 | Package `Provides`, `Replaces`, and `Conflicts: netbird` | package migration |
 
 Known gaps: NetBirdy does not publish phone apps, the desktop app is not
@@ -104,7 +104,7 @@ implementation and has no desktop app.
 
 Start with these pages:
 
-- [Migration from NetBird](docs/migrating-from-netbird.md)
+- [Migration from NetBirdy](docs/migrating-from-netbird.md)
 - [Offline mode](docs/offline-mode.md)
 - [Security monitoring](docs/security-monitoring.md)
 - [Wazuh integration](docs/wazuh.md)
@@ -145,5 +145,5 @@ Most of the repository is BSD-3-Clause. `management/`, `signal/`, `relay/`,
 `combined/`, and `dashboard/` are AGPL-3.0. See [NOTICE.md](NOTICE.md) and
 `LICENSES/`.
 
-NetBird is a trademark of its owner. NetBirdy is an independent fork and is
-not affiliated with or endorsed by the NetBird project.
+NetBirdy is a trademark of its owner. NetBirdy is an independent fork and is
+not affiliated with or endorsed by the NetBirdy project.
