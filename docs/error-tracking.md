@@ -75,7 +75,7 @@ desktop app with `netbirdy-ui`.
 - Panics that reach the service entrypoint. The panic is reported, then
   re-panicked so the process keeps its original crash behavior.
 - Errors captured through `observability.CaptureError`, including recovered
-  panics in the proxy middleware dispatcher and shield wrapper.
+  panics in the proxy middleware dispatcher.
 - Each event carries the service name (as server name and `service` tag),
   the build version as the release, and the environment.
 

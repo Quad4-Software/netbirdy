@@ -1,8 +1,8 @@
 # NetBirdy Wazuh pack
 
 Custom decoders, rules, ossec snippets, sample events and an active
-response script so Wazuh ingests NetBirdy security, audit and proxy
-shield events and can act back on flagged peers.
+response script so Wazuh ingests NetBirdy security and audit events and
+can act back on flagged peers.
 
 Wazuh 4.x only. Wazuh 5.0 (in beta, no in-place upgrade) replaces XML
 decoders with YAML, CDB lists with KVDB and removes Filebeat; this pack
@@ -12,7 +12,7 @@ needs a rewrite for 5.0.
 
 - `decoders/netbirdy_decoders.xml` — decoder tags for our jsonl fields
 - `rules/netbirdy_rules.xml` — rules 100100-100303 with MITRE mappings
-- `ossec/agent-localfile.conf` — agent localfile blocks for the three
+- `ossec/agent-localfile.conf` — agent localfile blocks for the two
   jsonl files on the NetBirdy host
 - `ossec/manager-syslog.conf` — manager remote syslog listener when
   using the SyslogSink variant instead of an agent

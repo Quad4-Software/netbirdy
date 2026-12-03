@@ -966,48 +966,6 @@ func (e ProxyClusterType) Valid() bool {
 	}
 }
 
-// Defines values for ProxyShieldConfigAiCrawlers.
-const (
-	ProxyShieldConfigAiCrawlersAllow     ProxyShieldConfigAiCrawlers = "allow"
-	ProxyShieldConfigAiCrawlersChallenge ProxyShieldConfigAiCrawlers = "challenge"
-	ProxyShieldConfigAiCrawlersDeny      ProxyShieldConfigAiCrawlers = "deny"
-)
-
-// Valid indicates whether the value is a known member of the ProxyShieldConfigAiCrawlers enum.
-func (e ProxyShieldConfigAiCrawlers) Valid() bool {
-	switch e {
-	case ProxyShieldConfigAiCrawlersAllow:
-		return true
-	case ProxyShieldConfigAiCrawlersChallenge:
-		return true
-	case ProxyShieldConfigAiCrawlersDeny:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProxyShieldConfigMode.
-const (
-	ProxyShieldConfigModeEnforce ProxyShieldConfigMode = "enforce"
-	ProxyShieldConfigModeObserve ProxyShieldConfigMode = "observe"
-	ProxyShieldConfigModeOff     ProxyShieldConfigMode = "off"
-)
-
-// Valid indicates whether the value is a known member of the ProxyShieldConfigMode enum.
-func (e ProxyShieldConfigMode) Valid() bool {
-	switch e {
-	case ProxyShieldConfigModeEnforce:
-		return true
-	case ProxyShieldConfigModeObserve:
-		return true
-	case ProxyShieldConfigModeOff:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ResourceType.
 const (
 	ResourceTypeDomain ResourceType = "domain"
@@ -5210,87 +5168,6 @@ type ProxyCluster struct {
 // `shared` clusters are operated by NetBirdy and shared across accounts.
 type ProxyClusterType string
 
-// ProxyShieldConfig Management-controlled proxy shield configuration pushed over the sync stream.
-type ProxyShieldConfig struct {
-	// AiCrawlers Policy for known AI training crawlers.
-	AiCrawlers ProxyShieldConfigAiCrawlers `json:"ai_crawlers"`
-
-	// AllowCidrs Source ranges that always bypass the shield.
-	AllowCidrs []string `json:"allow_cidrs"`
-
-	// AllowLocal Whether loopback, RFC1918, ULA and link-local sources bypass the shield.
-	AllowLocal bool `json:"allow_local"`
-
-	// AllowSearchEngines Whether verified search-engine crawlers may pass.
-	AllowSearchEngines bool `json:"allow_search_engines"`
-
-	// Mode Shield mode.
-	Mode ProxyShieldConfigMode `json:"mode"`
-}
-
-// ProxyShieldConfigAiCrawlers Policy for known AI training crawlers.
-type ProxyShieldConfigAiCrawlers string
-
-// ProxyShieldConfigMode Shield mode.
-type ProxyShieldConfigMode string
-
-// ProxyShieldProxy One connected proxy and its last reported shield status.
-type ProxyShieldProxy struct {
-	// ProxyId Identifier the proxy registered with.
-	ProxyId string `json:"proxy_id"`
-
-	// Status Last shield status reported over the sync stream. Null when the proxy has not reported yet or uses the legacy update stream.
-	Status *ProxyShieldStatus `json:"status,omitempty"`
-}
-
-// ProxyShieldState Shield configuration and per-proxy status.
-type ProxyShieldState struct {
-	// Config The pushed shield configuration. Null when managed is false.
-	Config *ProxyShieldConfig `json:"config,omitempty"`
-
-	// Managed Whether a shield configuration is managed by management and pushed to proxies. When false, proxies keep their local shield configuration and config is null.
-	Managed bool `json:"managed"`
-
-	// Proxies Connected proxies and their last reported shield status.
-	Proxies []ProxyShieldProxy `json:"proxies"`
-}
-
-// ProxyShieldStatus Shield status last reported by one proxy.
-type ProxyShieldStatus struct {
-	// ActiveTarpits In-flight tarpit responses.
-	ActiveTarpits int64 `json:"active_tarpits"`
-
-	// Banned Currently banned sources.
-	Banned int64 `json:"banned"`
-
-	// BannedIps Currently banned source IPs.
-	BannedIps []string `json:"banned_ips"`
-
-	// Mode Shield mode the proxy currently runs.
-	Mode string `json:"mode"`
-
-	// TrackedSources Sources in the score table.
-	TrackedSources int64 `json:"tracked_sources"`
-}
-
-// ProxyShieldUnbanResult Result of a shield unban command.
-type ProxyShieldUnbanResult struct {
-	// Ip Source IP the unban command targets.
-	Ip string `json:"ip"`
-
-	// Pushed Number of connected proxies the command was pushed to immediately. Remaining connected proxies receive it on their next sync-stream message.
-	Pushed int `json:"pushed"`
-}
-
-// ProxyShieldUpdateResult Result of a shield configuration update.
-type ProxyShieldUpdateResult struct {
-	// Config Management-controlled proxy shield configuration pushed over the sync stream.
-	Config ProxyShieldConfig `json:"config"`
-
-	// Pushed Number of connected proxies the new config was pushed to immediately.
-	Pushed int `json:"pushed"`
-}
-
 // ProxyToken defines model for ProxyToken.
 type ProxyToken struct {
 	CreatedAt time.Time  `json:"created_at"`
@@ -6858,12 +6735,6 @@ type GetApiPeersParams struct {
 	Mac *string `form:"mac,omitempty" json:"mac,omitempty"`
 }
 
-// PostApiProxyShieldUnbanParams defines parameters for PostApiProxyShieldUnban.
-type PostApiProxyShieldUnbanParams struct {
-	// Ip Source IP to unban
-	Ip string `form:"ip" json:"ip"`
-}
-
 // GetApiSecurityEventsParams defines parameters for GetApiSecurityEvents.
 type GetApiSecurityEventsParams struct {
 	// Limit Maximum number of events to return
@@ -7082,9 +6953,6 @@ type PostApiPostureChecksJSONRequestBody = PostureCheckUpdate
 
 // PutApiPostureChecksPostureCheckIdJSONRequestBody defines body for PutApiPostureChecksPostureCheckId for application/json ContentType.
 type PutApiPostureChecksPostureCheckIdJSONRequestBody = PostureCheckUpdate
-
-// PutApiProxyShieldJSONRequestBody defines body for PutApiProxyShield for application/json ContentType.
-type PutApiProxyShieldJSONRequestBody = ProxyShieldConfig
 
 // PostApiReverseProxiesDomainsJSONRequestBody defines body for PostApiReverseProxiesDomains for application/json ContentType.
 type PostApiReverseProxiesDomainsJSONRequestBody = ReverseProxyDomainRequest

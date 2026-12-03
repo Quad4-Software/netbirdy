@@ -17,7 +17,7 @@ skipped and a log line says so.
 | --- | --- |
 | Read and execute | `/etc`, `/usr`, `/lib*`, `/bin`, `/sbin`, `/proc`, `/sys`, `/run`, `/dev` and the directory of the binary |
 | Read and write, no execute | the data directory, log files, certificate cache, the update mirror cache, temporary directories |
-| Read only | the configuration file, TLS certificate and key files, the shield config |
+| Read only | the configuration file, TLS certificate and key files |
 
 Everything else is denied: other users' home directories, other services' data,
 and executing anything that was written to a writable directory. The paths come

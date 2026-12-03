@@ -47,16 +47,6 @@ const DefaultManagementURL = "https://api.netbird.io:443"
 const envProxyToken = "NB_PROXY_TOKEN"
 
 var (
-	shieldMode   string
-	shieldConfig string
-	shieldState  string
-	shieldCIDRs  string
-	shieldSearch bool
-	shieldLog    string
-	shieldAI     string
-)
-
-var (
 	Version   = "dev"
 	Commit    = "unknown"
 	BuildDate = "unknown"
@@ -116,13 +106,6 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(&debugLogs, "debug", envBoolOrDefault("NB_PROXY_DEBUG_LOGS", false), "Enable debug logs")
 	_ = rootCmd.PersistentFlags().MarkDeprecated("debug", "use --log-level instead")
 	rootCmd.Flags().StringVar(&mgmtAddr, "mgmt", envStringOrDefault("NB_PROXY_MANAGEMENT_ADDRESS", DefaultManagementURL), "Management address to connect to")
-	rootCmd.Flags().StringVar(&shieldMode, "shield-mode", envStringOrDefault("NB_PROXY_SHIELD_MODE", "enforce"), "Shield mode: off|observe|enforce")
-	rootCmd.Flags().StringVar(&shieldConfig, "shield-config", envStringOrDefault("NB_PROXY_SHIELD_CONFIG", ""), "Shield YAML config path")
-	rootCmd.Flags().StringVar(&shieldState, "shield-state-file", envStringOrDefault("NB_PROXY_SHIELD_STATE_FILE", ""), "Shield bans state file")
-	rootCmd.Flags().StringVar(&shieldCIDRs, "shield-allow-cidrs", envStringOrDefault("NB_PROXY_SHIELD_ALLOW_CIDRS", ""), "Comma-separated allowed CIDRs")
-	rootCmd.Flags().StringVar(&shieldLog, "shield-log-file", envStringOrDefault("NB_PROXY_SHIELD_LOG_FILE", ""), "Shield decisions jsonl log path")
-	rootCmd.Flags().BoolVar(&shieldSearch, "shield-allow-search-engines", envBoolOrDefault("NB_PROXY_SHIELD_ALLOW_SEARCH_ENGINES", false), "Allow verified search engines")
-	rootCmd.Flags().StringVar(&shieldAI, "shield-ai-crawlers", envStringOrDefault("NB_PROXY_SHIELD_AI_CRAWLERS", "deny"), "AI crawler policy")
 	rootCmd.Flags().StringVar(&addr, "addr", envStringOrDefault("NB_PROXY_ADDRESS", ":443"), "Reverse proxy address to listen on")
 	rootCmd.Flags().StringVar(&proxyDomain, "domain", envStringOrDefault("NB_PROXY_DOMAIN", ""), "The Domain at which this proxy will be reached. e.g., netbirdy.example.com")
 	rootCmd.Flags().StringVar(&certDir, "cert-dir", envStringOrDefault("NB_PROXY_CERTIFICATE_DIRECTORY", "./certs"), "Directory to store certificates")
@@ -268,11 +251,10 @@ func runServer(cmd *cobra.Command, args []string) error {
 	defer stop()
 
 	if _, err := sandbox.Apply(sandbox.Policy{
-		Name:           "reverse proxy",
-		ReadWriteDirs:  sandbox.NonEmpty(certDir, geoDataDir),
-		ReadWriteFiles: sandbox.NonEmpty(shieldState, shieldLog),
-		ReadOnlyDirs:   sandbox.NonEmpty(wildcardCertDir),
-		ReadOnlyFiles:  sandbox.NonEmpty(shieldConfig, certFile, certKeyFile),
+		Name:          "reverse proxy",
+		ReadWriteDirs: sandbox.NonEmpty(certDir, geoDataDir),
+		ReadOnlyDirs:  sandbox.NonEmpty(wildcardCertDir),
+		ReadOnlyFiles: sandbox.NonEmpty(certFile, certKeyFile),
 	}); err != nil {
 		return fmt.Errorf("failed to apply landlock sandbox: %w", err)
 	}
@@ -298,13 +280,6 @@ func runServer(cmd *cobra.Command, args []string) error {
 		HealthAddr:               healthAddr,
 		ForwardedProto:           forwardedProto,
 		TrustedProxies:           parsedTrustedProxies,
-		ShieldMode:               shieldMode,
-		ShieldConfigFile:         shieldConfig,
-		ShieldStateFile:          shieldState,
-		ShieldAllowCIDRs:         shieldCIDRs,
-		ShieldLogFile:            shieldLog,
-		ShieldAllowSearchEngines: shieldSearch,
-		ShieldAICrawlers:         shieldAI,
 		CertLockMethod:           nbacme.CertLockMethod(certLockMethod),
 		WildcardCertDir:          wildcardCertDir,
 		WireguardPort:            wgPort,

@@ -187,13 +187,6 @@ export default function Navigation({
                     exactPathMatch={true}
                     visible={permission?.services?.read}
                   />
-                  <SidebarItem
-                    label="Shield"
-                    isChild
-                    href={"/reverse-proxy/shield"}
-                    exactPathMatch={true}
-                    visible={permission?.services?.read}
-                  />
                 </SidebarItem>
 
                 <SidebarItem

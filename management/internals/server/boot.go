@@ -257,7 +257,6 @@ func (s *BaseServer) APIHandler() http.Handler {
 		s.registerBackupAPI(apiRouter)
 		s.registerSecurityAPI(apiRouter)
 		s.registerEventStreamAPI(apiRouter)
-		s.registerShieldAPI(apiRouter)
 		return apiRouter
 	})
 

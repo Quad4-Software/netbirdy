@@ -229,14 +229,6 @@ var notExposed = []struct {
 		},
 	},
 	{
-		reason: "Proxy Shield is not exposed yet.",
-		operations: []string{
-			"GET /api/proxy/shield",
-			"PUT /api/proxy/shield",
-			"POST /api/proxy/shield/unban",
-		},
-	},
-	{
 		reason: "The security engine is not exposed yet.",
 		operations: []string{
 			"GET /api/security/events",

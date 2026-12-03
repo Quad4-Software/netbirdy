@@ -9,7 +9,6 @@ and agents.
 ```
 NetBirdy server --> security-events.jsonl --\
                    -> audit-events.jsonl    --> Wazuh agent or syslog
-                   -> shield-events.jsonl --/        |
                                                 manager -> rules -> alerts
                                                     |
                                             active response
@@ -30,7 +29,7 @@ Copy the decoder and rules files to `/var/ossec/etc/decoders/` and
 
 ## Step 2: collect the logs
 
-Preferred: a Wazuh agent on the NetBirdy host reading the three jsonl
+Preferred: a Wazuh agent on the NetBirdy host reading the two jsonl
 files via `ossec/agent-localfile.conf`. The files live on the server's
 data volume. Find the mountpoint:
 

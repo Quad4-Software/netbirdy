@@ -22,7 +22,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -64,7 +63,6 @@ import (
 	"github.com/netbirdio/netbird/proxy/internal/proxy"
 	"github.com/netbirdio/netbird/proxy/internal/restrict"
 	"github.com/netbirdio/netbird/proxy/internal/roundtrip"
-	"github.com/netbirdio/netbird/proxy/internal/shield"
 	nbtcp "github.com/netbirdio/netbird/proxy/internal/tcp"
 	"github.com/netbirdio/netbird/proxy/internal/types"
 	udprelay "github.com/netbirdio/netbird/proxy/internal/udp"
@@ -83,28 +81,20 @@ type portRouter struct {
 }
 
 type Server struct {
-	ctx                      context.Context
-	mgmtClient               proto.ProxyServiceClient
-	proxy                    *proxy.ReverseProxy
-	netbirdy                 *roundtrip.NetBirdy
-	acme                     *acme.Manager
-	staticCertWatcher        *certwatch.Watcher
-	auth                     *auth.Middleware
-	http                     *http.Server
-	https                    *http.Server
-	debug                    *http.Server
-	healthServer             *health.Server
-	healthChecker            *health.Checker
-	meter                    *proxymetrics.Metrics
-	accessLog                *accesslog.Logger
-	shield                   *shield.Shield
-	ShieldMode               string
-	ShieldConfigFile         string
-	ShieldStateFile          string
-	ShieldAllowCIDRs         string
-	ShieldAllowSearchEngines bool
-	ShieldAICrawlers         string
-	ShieldLogFile            string
+	ctx               context.Context
+	mgmtClient        proto.ProxyServiceClient
+	proxy             *proxy.ReverseProxy
+	netbirdy          *roundtrip.NetBirdy
+	acme              *acme.Manager
+	staticCertWatcher *certwatch.Watcher
+	auth              *auth.Middleware
+	http              *http.Server
+	https             *http.Server
+	debug             *http.Server
+	healthServer      *health.Server
+	healthChecker     *health.Checker
+	meter             *proxymetrics.Metrics
+	accessLog         *accesslog.Logger
 	// middlewareManager drives per-target middleware dispatch. Always
 	// constructed during boot; an empty registry produces empty chains and
 	// the reverse-proxy stays on the no-capture fast path.
@@ -430,66 +420,6 @@ func (s *Server) Start(ctx context.Context) error {
 
 	s.auth = auth.NewMiddleware(s.Logger, s.mgmtClient, s.geo)
 	s.accessLog = accesslog.NewLogger(s.mgmtClient, s.Logger, s.TrustedProxies)
-	if s.ShieldMode != "off" {
-		scfg, _ := shield.LoadConfig(s.ShieldConfigFile)
-		if s.ShieldMode != "" {
-			scfg.Mode = shield.Mode(s.ShieldMode)
-		}
-		if s.ShieldStateFile != "" {
-			scfg.StateFile = s.ShieldStateFile
-		}
-		if s.ShieldAllowCIDRs != "" {
-			scfg.AllowCIDRs = strings.Split(s.ShieldAllowCIDRs, ",")
-		}
-		if s.ShieldAllowSearchEngines {
-			scfg.AllowSearchEngines = true
-		}
-		if s.ShieldAICrawlers != "" {
-			scfg.AICrawlers = shield.AICrawlerPolicy(s.ShieldAICrawlers)
-		}
-		var opts []shield.Option
-		opts = append(opts,
-			shield.WithLogger(s.Logger.WithField("component", "shield")),
-			shield.WithSearchVerifier(shield.NewDNSVerifier()),
-			shield.WithKnownHost(s.auth.HasDomain),
-		)
-		if s.meter != nil {
-			if sink, serr := shield.NewOTelSink(s.ctx, s.meter.Meter(), func() (int, int) {
-				if s.shield == nil {
-					return 0, 0
-				}
-				st := s.shield.Stats()
-				return st.Banned, st.ActiveTarpits
-			}); serr == nil {
-				opts = append(opts, shield.WithMetrics(sink))
-			}
-		}
-		if s.ShieldLogFile != "" {
-			if dl, derr := shield.NewDecisionLog(s.ShieldLogFile, 0, 0, s.ShieldMode); derr == nil {
-				opts = append(opts, shield.WithDecisionLog(dl))
-			} else {
-				s.Logger.WithError(derr).Warn("shield log file unavailable")
-			}
-		}
-		if s.ShieldConfigFile != "" {
-			opts = append(opts, shield.WithConfigPath(s.ShieldConfigFile))
-		}
-		opts = append(opts, shield.WithIPResolver(func(r *http.Request) netip.Addr {
-			if cd := proxy.CapturedDataFromContext(r.Context()); cd != nil {
-				return cd.GetClientIP()
-			}
-			h, _, _ := net.SplitHostPort(r.RemoteAddr)
-			ip, _ := netip.ParseAddr(h)
-			return ip
-		}))
-		sh, err := shield.New(scfg, opts...)
-		if err != nil {
-			s.Logger.WithError(err).Warn("shield disabled: invalid config")
-		} else {
-			s.shield = sh
-		}
-	}
-
 	s.startDebugEndpoint()
 
 	if err := s.startHealthServer(); err != nil {
@@ -729,9 +659,6 @@ func (s *Server) buildHandlerChain() http.Handler {
 	handler := http.Handler(s.proxy)
 	handler = s.auth.Protect(handler)
 	handler = web.AssetHandler(handler)
-	if s.shield != nil {
-		handler = s.shield.Wrap(handler)
-	}
 	handler = s.accessLog.Middleware(handler)
 	handler = s.meter.Middleware(handler)
 	return s.hijackTracker.Middleware(handler)
@@ -789,9 +716,6 @@ func (s *Server) startDebugEndpoint() {
 	}
 	if s.inbound != nil {
 		debugHandler.SetInboundProvider(inboundDebugAdapter{mgr: s.inbound})
-	}
-	if s.shield != nil {
-		debugHandler.SetShield(s.shield)
 	}
 	s.debug = &http.Server{
 		Addr:              debugAddr,
@@ -956,7 +880,6 @@ func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
 		go certWatcher.Watch(ctx)
 		s.staticCertWatcher = certWatcher
 		tlsConfig.GetCertificate = certWatcher.GetCertificate
-		s.shieldObserveTLS(tlsConfig)
 		return tlsConfig, nil
 	}
 
@@ -1003,7 +926,6 @@ func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
 	// autocert.Manager.TLSConfig() wires its own GetCertificate, which
 	// bypasses our override that checks wildcards first.
 	tlsConfig.GetCertificate = s.acme.GetCertificate
-	s.shieldObserveTLS(tlsConfig)
 
 	// ServerName needs to be set to allow for ACME to work correctly
 	// when using CNAME URLs to access the proxy.
@@ -1525,13 +1447,9 @@ func (s *Server) handleSyncMappingsStream(ctx context.Context, stream proto.Prox
 			}
 			s.Logger.Debug("Processing mapping update completed")
 			tracker.recordBatch(ctx, s, msg.GetMapping(), msg.GetInitialSyncComplete(), batchStart)
-			s.applyShieldConfig(msg.GetShieldConfig())
-			s.applyShieldCommands(msg.GetShieldCommands())
 
 			if err := stream.Send(&proto.SyncMappingsRequest{
-				Msg: &proto.SyncMappingsRequest_Ack{Ack: &proto.SyncMappingsAck{
-					ShieldStatus: s.shieldStatusProto(),
-				}},
+				Msg: &proto.SyncMappingsRequest_Ack{Ack: &proto.SyncMappingsAck{}},
 			}); err != nil {
 				return fmt.Errorf("send ack: %w", err)
 			}
@@ -1615,7 +1533,6 @@ func (s *Server) handleMappingStream(ctx context.Context, mappingClient proto.Pr
 			}
 			s.Logger.Debug("Processing mapping update completed")
 			tracker.recordBatch(ctx, s, msg.GetMapping(), msg.GetInitialSyncComplete(), batchStart)
-			s.applyShieldConfig(msg.GetShieldConfig())
 		}
 	}
 }
@@ -2586,59 +2503,9 @@ func debugEndpointAddr(addr string) string {
 	return addr
 }
 
-// shieldObserveTLS wraps GetCertificate to record TLS-level signals. It never
-// alters the handshake outcome; observation only.
-func (s *Server) shieldObserveTLS(c *tls.Config) {
-	if s.shield == nil {
-		return
-	}
-	inner := c.GetCertificate
-	c.GetCertificate = func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-		s.observeSNI(hello)
-		return inner(hello)
-	}
-}
-
-// observeSNI feeds SNI anomalies into the shield. RemoteAddr comes from the
-// accepted connection; with PROXY protocol enabled the wrapped listener has
-// already replaced it with the real client address.
-func (s *Server) observeSNI(hello *tls.ClientHelloInfo) {
-	if s.shield == nil || hello == nil || hello.Conn == nil {
-		return
-	}
-	ip, err := addrFromConn(hello.Conn.RemoteAddr())
-	if err != nil {
-		return
-	}
-	sni := hello.ServerName
-	switch {
-	case sni == "":
-		s.shield.Observe(ip, shield.Event{Kind: shield.EventSNIMissing})
-	case isIPStr(sni):
-		s.shield.Observe(ip, shield.Event{Kind: shield.EventSNIIsIP})
-	case !s.auth.HasDomain(sni):
-		s.shield.Observe(ip, shield.Event{Kind: shield.EventSNIUnknown, Detail: "sni-unknown:" + sni})
-	}
-}
-
-func addrFromConn(a net.Addr) (netip.Addr, error) {
-	h, _, err := net.SplitHostPort(a.String())
-	if err != nil {
-		h = a.String()
-	}
-	return netip.ParseAddr(h)
-}
-
-func isIPStr(h string) bool {
-	if ip, err := netip.ParseAddr(strings.Trim(h, "[]")); err == nil {
-		return ip.IsValid()
-	}
-	return false
-}
-
 // startH3 binds the QUIC listener and advertises HTTP/3 via Alt-Svc on the
-// TCP responses. The shield and auth chain is shared, so decisions apply to
-// both transports identically; the client IP is the QUIC remote address.
+// TCP responses. The auth chain is shared, so decisions apply to both
+// transports identically; the client IP is the QUIC remote address.
 // WebSocket and extended CONNECT are not supported over h3 (browsers keep
 // those on h1.1/h2 since Alt-Svc is advisory).
 func (s *Server) startH3(handler http.Handler, tlsConfig *tls.Config) error {

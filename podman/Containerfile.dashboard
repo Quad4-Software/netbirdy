@@ -25,7 +25,6 @@ COPY dashboard/ dashboard/
 # relative to dashboard/ (../docs, ../proxy). They must exist at /app/../ .
 COPY docs/ docs/
 COPY proxy/README.md proxy/README.md
-COPY proxy/docs/shield.md proxy/docs/shield.md
 RUN pnpm --filter netbirdy-dashboard build
 
 # Wolfi base, pinned by digest. apk provides the runtime tools Alpine had;

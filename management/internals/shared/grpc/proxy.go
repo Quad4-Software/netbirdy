@@ -156,10 +156,6 @@ type ProxyServiceServer struct {
 	// Defaults to defaultSnapshotAckTimeout when zero.
 	snapshotAckTimeout time.Duration
 
-	// shield tracks the management-controlled shield config, queued shield
-	// commands and the per-proxy status cache.
-	shield shieldControl
-
 	cancel context.CancelFunc
 }
 
@@ -655,16 +651,15 @@ func (s *ProxyServiceServer) cleanupFailedSnapshot(ctx context.Context, conn *pr
 }
 
 // drainRecv consumes post-snapshot messages from a bidirectional stream.
-// The proxy sends an ack after every incremental update, optionally
-// carrying its shield status. Recv errors are forwarded to errChan.
+// The proxy sends an ack after every incremental update. Recv errors are
+// forwarded to errChan.
 func (s *ProxyServiceServer) drainRecv(conn *proxyConnection, stream proto.ProxyService_SyncMappingsServer, errChan chan<- error) {
 	for {
-		msg, err := stream.Recv()
+		_, err := stream.Recv()
 		if err != nil {
 			errChan <- err
 			return
 		}
-		s.recordShieldStatus(conn.proxyID, msg.GetAck().GetShieldStatus())
 	}
 }
 
@@ -748,8 +743,6 @@ func (s *ProxyServiceServer) sendSnapshotSync(ctx context.Context, conn *proxyCo
 		if err := stream.Send(&proto.SyncMappingsResponse{
 			Mapping:             mappings[i:end],
 			InitialSyncComplete: end == len(mappings),
-			ShieldConfig:        s.shieldProto(),
-			ShieldCommands:      s.drainShieldCommands(conn.proxyID),
 		}); err != nil {
 			return fmt.Errorf("send snapshot batch: %w", err)
 		}
@@ -762,8 +755,6 @@ func (s *ProxyServiceServer) sendSnapshotSync(ctx context.Context, conn *proxyCo
 	if len(mappings) == 0 {
 		if err := stream.Send(&proto.SyncMappingsResponse{
 			InitialSyncComplete: true,
-			ShieldConfig:        s.shieldProto(),
-			ShieldCommands:      s.drainShieldCommands(conn.proxyID),
 		}); err != nil {
 			return fmt.Errorf("send snapshot completion: %w", err)
 		}
@@ -779,7 +770,6 @@ func (s *ProxyServiceServer) sendSnapshotSync(ctx context.Context, conn *proxyCo
 // waitForAck waits for the proxy to ack a snapshot batch. It gives up when ctx
 // is canceled or no ack arrives within timeout, since a proxy that abandoned the
 // stream without closing it would otherwise block the handler indefinitely.
-// A shield status attached to the ack is recorded on the connection's proxy.
 func (s *ProxyServiceServer) waitForAck(ctx context.Context, conn *proxyConnection, stream proto.ProxyService_SyncMappingsServer, timeout time.Duration) error {
 	type recvResult struct {
 		msg *proto.SyncMappingsRequest
@@ -803,7 +793,6 @@ func (s *ProxyServiceServer) waitForAck(ctx context.Context, conn *proxyConnecti
 		if r.msg.GetAck() == nil {
 			return fmt.Errorf("expected ack, got %T", r.msg.GetMsg())
 		}
-		s.recordShieldStatus(conn.proxyID, r.msg.GetAck().GetShieldStatus())
 		return nil
 	case <-ctx.Done():
 		return fmt.Errorf("wait for ack: %w", ctx.Err())
@@ -874,7 +863,6 @@ func (s *ProxyServiceServer) sendSnapshot(ctx context.Context, conn *proxyConnec
 		if err := conn.stream.Send(&proto.GetMappingUpdateResponse{
 			Mapping:             mappings[i:end],
 			InitialSyncComplete: end == len(mappings),
-			ShieldConfig:        s.shieldProto(),
 		}); err != nil {
 			return fmt.Errorf("send snapshot batch: %w", err)
 		}
@@ -883,7 +871,6 @@ func (s *ProxyServiceServer) sendSnapshot(ctx context.Context, conn *proxyConnec
 	if len(mappings) == 0 {
 		if err := conn.stream.Send(&proto.GetMappingUpdateResponse{
 			InitialSyncComplete: true,
-			ShieldConfig:        s.shieldProto(),
 		}); err != nil {
 			return fmt.Errorf("send snapshot completion: %w", err)
 		}
@@ -992,15 +979,12 @@ func (s *ProxyServiceServer) sender(conn *proxyConnection, errChan chan<- error)
 }
 
 // sendResponse sends a mapping update on whichever stream the proxy connected
-// with, attaching the managed shield config and any queued shield commands.
-// Runs on the sender goroutine only, which owns the stream's Send side.
+// with. Runs on the sender goroutine only, which owns the stream's Send side.
 func (s *ProxyServiceServer) sendResponse(conn *proxyConnection, resp *proto.GetMappingUpdateResponse) error {
 	if conn.syncStream != nil {
 		return conn.syncStream.Send(&proto.SyncMappingsResponse{
 			Mapping:             resp.Mapping,
 			InitialSyncComplete: resp.InitialSyncComplete,
-			ShieldConfig:        s.shieldProto(),
-			ShieldCommands:      s.drainShieldCommands(conn.proxyID),
 		})
 	}
 	// Build a fresh message instead of mutating resp: callers may share the
@@ -1008,7 +992,6 @@ func (s *ProxyServiceServer) sendResponse(conn *proxyConnection, resp *proto.Get
 	return conn.stream.Send(&proto.GetMappingUpdateResponse{
 		Mapping:             resp.Mapping,
 		InitialSyncComplete: resp.InitialSyncComplete,
-		ShieldConfig:        s.shieldProto(),
 	})
 }
 

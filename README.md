@@ -25,8 +25,6 @@ building and maintaining it.
 - The dashboard has dark and light themes, a command palette, and offline
   documentation. Cloud-only pages are removed.
 - Usage reporting is disabled. Update checks are opt in.
-- The reverse proxy can slow or block scanners and crawlers. See
-  [proxy/docs/shield.md](proxy/docs/shield.md).
 - The reverse proxy supports HTTP/3, WebSocket, SSE, and gRPC.
 - Clients can start from a cached network map while the management server is
   unreachable. See [docs/offline-mode.md](docs/offline-mode.md).
@@ -109,7 +107,7 @@ Start with these pages:
 - [Security monitoring](docs/security-monitoring.md)
 - [Wazuh integration](docs/wazuh.md)
 - [Updating](docs/updating.md)
-- [Reverse proxy and shield](proxy/docs/)
+- [Reverse proxy](proxy/docs/)
 - [Custom domains](docs/custom-domain-validation.md)
 - [Fork maintenance](docs/maintaining.md)
 
@@ -124,7 +122,7 @@ signal/        peer signaling
 relay/         traffic relay
 combined/      all-in-one server
 dashboard/     web dashboard
-proxy/         reverse proxy and shield
+proxy/         reverse proxy
 idp/           embedded identity provider
 updater/       optional server updater
 shared/        shared API types and update verification

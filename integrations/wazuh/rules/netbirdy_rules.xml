@@ -1,6 +1,6 @@
-<!-- NetBirdy rules: anomaly detection, audit and shield events.
-     User rule ids 100100-100199 security, 100200-100249 shield,
-     100300-100349 audit. Wazuh 4.x only. -->
+<!-- NetBirdy rules: anomaly detection and audit events.
+     User rule ids 100100-100199 security and 100300-100349 audit.
+     Wazuh 4.x only. -->
 
 <group name="netbirdy,security,">
 
@@ -72,37 +72,6 @@
     <field name="rule">peer_impossible_travel</field>
     <description>NetBirdy impossible travel for a peer</description>
     <mitre><id>T1078</id></mitre>
-  </rule>
-</group>
-
-<group name="netbirdy,shield,">
-  <rule id="100200" level="8">
-    <field name="type">shield</field>
-    <regex type="pcre2">"action":"(block|drop)"</regex>
-    <description>NetBirdy proxy shield blocked a request</description>
-    <mitre><id>T1190</id></mitre>
-  </rule>
-  <rule id="100201" level="6">
-    <field name="type">shield</field>
-    <regex type="pcre2">"action":"challenge"</regex>
-    <description>NetBirdy proxy shield issued a challenge</description>
-  </rule>
-  <rule id="100202" level="9">
-    <field name="type">shield</field>
-    <regex type="pcre2">honeypot</regex>
-    <description>NetBirdy honeypot path hit</description>
-    <mitre><id>T1595</id></mitre>
-  </rule>
-  <rule id="100203" level="7">
-    <field name="type">shield</field>
-    <regex type="pcre2">"action":"tarpit"</regex>
-    <description>NetBirdy proxy shield tarpit engaged</description>
-  </rule>
-  <rule id="100204" level="12" frequency="5" timeframe="600">
-    <if_matched_sid>100200</if_matched_sid>
-    <same_field>src_ip</same_field>
-    <description>NetBirdy shield repeatedly blocking one IP</description>
-    <mitre><id>T1595</id></mitre>
   </rule>
 </group>
 

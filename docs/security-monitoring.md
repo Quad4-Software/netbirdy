@@ -63,11 +63,7 @@ new-IP+ASN+country changes.
 newline framing, or tcp+tls with ca_file/server_name. Use `framing: octet`
 for octet-counting. `security.audit_log_file` mirrors every activity event
 to a second jsonl (`audit-events.jsonl` in the podman template) with
-sensitive meta keys (token, secret, password, key) stripped. The proxy
-shield writes its own decision log via `--shield-log-file` /
-`NB_PROXY_SHIELD_LOG_FILE` (non-pass decisions only: honeypot, ban,
-challenge, tarpit).
-
+sensitive meta keys (token, secret, password, key) stripped.
 ## HTTP API
 
 The security endpoints are admin or owner only and live under the regular

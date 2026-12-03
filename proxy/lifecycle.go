@@ -19,14 +19,6 @@ import (
 // The standalone binary continues to populate Server fields directly, so
 // adding fields here must not change the zero-value behaviour of Server.
 type Config struct {
-	ShieldMode               string
-	ShieldConfigFile         string
-	ShieldStateFile          string
-	ShieldAllowCIDRs         string
-	ShieldLogFile            string
-	ShieldAllowSearchEngines bool
-	ShieldAICrawlers         string
-
 	// ListenAddr is the TCP address the main listener binds. Required.
 	ListenAddr string
 	// ID identifies this proxy instance to management. Empty values are
@@ -189,12 +181,5 @@ func New(ctx context.Context, cfg Config) *Server {
 		GeoDataDir:               cfg.GeoDataDir,
 		CrowdSecAPIURL:           cfg.CrowdSecAPIURL,
 		CrowdSecAPIKey:           cfg.CrowdSecAPIKey,
-		ShieldMode:               cfg.ShieldMode,
-		ShieldConfigFile:         cfg.ShieldConfigFile,
-		ShieldStateFile:          cfg.ShieldStateFile,
-		ShieldAllowCIDRs:         cfg.ShieldAllowCIDRs,
-		ShieldLogFile:            cfg.ShieldLogFile,
-		ShieldAllowSearchEngines: cfg.ShieldAllowSearchEngines,
-		ShieldAICrawlers:         cfg.ShieldAICrawlers,
 	}
 }
