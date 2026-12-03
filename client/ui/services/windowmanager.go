@@ -48,6 +48,9 @@ const EventSettingsOpen = "netbirdy:settings:open"
 
 const EventWindowPainted = "netbirdy:window-painted"
 
+// EventSettingsSaved fires after the daemon accepted a config save from the settings window.
+const EventSettingsSaved = "netbird:settings:saved"
+
 // generationParam carries the painted-report token in each dialog's start URL.
 const generationParam = "gen"
 
@@ -534,8 +537,12 @@ func (s *WindowManager) OpenApproval(req ApprovalRequest) {
 	})
 }
 
+// approvalWindowWidth must match WINDOW_WIDTH in the frontend ApprovalDialog.
+const approvalWindowWidth = 460
+
 func (s *WindowManager) newApprovalWindow(startURL string) *application.WebviewWindow {
 	opts := DialogWindowOptions(windowApproval, s.title("window.title.approval"), startURL, s.linuxIcon)
+	opts.Width = approvalWindowWidth
 	opts.Height = 380
 	opts.Screen = s.getScreenBasedOnCursorPosition()
 	opts.InitialPosition = application.WindowCentered

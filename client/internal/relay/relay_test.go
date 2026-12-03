@@ -4,167 +4,201 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"strconv"
+	"net/netip"
 	"testing"
 	"time"
 
 	"github.com/pion/stun/v3"
 	"github.com/pion/turn/v4"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestProbeSTUNLocalServer(t *testing.T) {
-	listener, err := net.ListenPacket("udp4", "127.0.0.1:0")
+const (
+	testTURNHost     = "127.0.0.1"
+	testTURNRealm    = "netbird.test"
+	testTURNUsername = "probe"
+	testTURNPassword = "probe-secret"
+)
+
+func TestProbeTURNAllocatesRelayAddress(t *testing.T) {
+	tests := []struct {
+		name  string
+		proto stun.ProtoType
+	}{
+		{name: "udp", proto: stun.ProtoTypeUDP},
+		{name: "tcp", proto: stun.ProtoTypeTCP},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			uri := startTURNServer(t, tc.proto)
+
+			results := NewStunTurnProbe(DefaultCacheTTL).ProbeAllWaitResult(t.Context(), nil, []*stun.URI{uri})
+			require.Len(t, results, 1, "one TURN URI must yield one result")
+			require.NoError(t, results[0].Err)
+			assert.Equal(t, uri.String(), results[0].URI, "result should name the probed server")
+
+			relayAddr, err := netip.ParseAddrPort(results[0].Addr)
+			require.NoError(t, err, "probe must report the relayed transport address")
+			assert.True(t, relayAddr.Addr().Unmap().IsLoopback(), "relay address %s should come from the test server", relayAddr)
+			assert.NotZero(t, relayAddr.Port(), "relay address %s should carry the allocated port", relayAddr)
+		})
+	}
+}
+
+func TestProbeTURNReportsRejectedCredentials(t *testing.T) {
+	uri := startTURNServer(t, stun.ProtoTypeUDP)
+	uri.Password = "wrong-secret"
+
+	results := NewStunTurnProbe(DefaultCacheTTL).ProbeAllWaitResult(t.Context(), nil, []*stun.URI{uri})
+	require.Len(t, results, 1, "one TURN URI must yield one result")
+	assert.Error(t, results[0].Err)
+	assert.Empty(t, results[0].Addr, "a rejected allocation must not report a relay address")
+}
+
+func startTURNServer(t *testing.T, proto stun.ProtoType) *stun.URI {
+	t.Helper()
+
+	cfg := turn.ServerConfig{
+		Realm: testTURNRealm,
+		AuthHandler: func(username, realm string, _ net.Addr) ([]byte, bool) {
+			if username != testTURNUsername {
+				return nil, false
+			}
+			return turn.GenerateAuthKey(username, realm, testTURNPassword), true
+		},
+	}
+	relayGen := &turn.RelayAddressGeneratorStatic{
+		RelayAddress: net.ParseIP(testTURNHost),
+		Address:      testTURNHost,
+	}
+
+	var listenAddr string
+	switch proto {
+	case stun.ProtoTypeUDP:
+		pc, err := net.ListenPacket("udp4", net.JoinHostPort(testTURNHost, "0"))
+		require.NoError(t, err)
+		cfg.PacketConnConfigs = []turn.PacketConnConfig{{PacketConn: pc, RelayAddressGenerator: relayGen}}
+		listenAddr = pc.LocalAddr().String()
+	case stun.ProtoTypeTCP:
+		ln, err := net.Listen("tcp4", net.JoinHostPort(testTURNHost, "0"))
+		require.NoError(t, err)
+		cfg.ListenerConfigs = []turn.ListenerConfig{{Listener: ln, RelayAddressGenerator: relayGen}}
+		listenAddr = ln.Addr().String()
+	default:
+		require.FailNowf(t, "unsupported TURN transport", "proto %s", proto)
+	}
+
+	server, err := turn.NewServer(cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		if err := listener.Close(); err != nil {
-			t.Errorf("close STUN listener: %v", err)
-		}
+		assert.NoError(t, server.Close())
 	})
 
-	serverErr := make(chan error, 1)
+	addr, err := netip.ParseAddrPort(listenAddr)
+	require.NoError(t, err, "TURN server must listen on an IP and port")
+
+	return &stun.URI{
+		Scheme:   stun.SchemeTypeTURN,
+		Host:     addr.Addr().String(),
+		Port:     int(addr.Port()),
+		Username: testTURNUsername,
+		Password: testTURNPassword,
+		Proto:    proto,
+	}
+}
+
+// serveBindingResponse answers the first binding request on conn with a success response
+// carrying the given XOR-MAPPED-ADDRESS attribute value verbatim.
+func serveBindingResponse(t *testing.T, conn *net.UDPConn, value []byte) {
+	t.Helper()
+
 	go func() {
 		buf := make([]byte, 1500)
-		n, remoteAddr, err := listener.ReadFrom(buf)
+		n, from, err := conn.ReadFromUDP(buf)
 		if err != nil {
-			serverErr <- err
 			return
 		}
 
-		request := &stun.Message{Raw: append([]byte(nil), buf[:n]...)}
-		if err := request.Decode(); err != nil {
-			serverErr <- fmt.Errorf("decode binding request: %w", err)
+		req := &stun.Message{Raw: append([]byte{}, buf[:n]...)}
+		if err := req.Decode(); err != nil {
 			return
 		}
 
-		remoteUDPAddr, ok := remoteAddr.(*net.UDPAddr)
-		if !ok {
-			serverErr <- fmt.Errorf("unexpected remote address type %T", remoteAddr)
-			return
-		}
-		response, err := stun.Build(stun.BindingSuccess, &stun.XORMappedAddress{
-			IP:   remoteUDPAddr.IP,
-			Port: remoteUDPAddr.Port,
-		})
+		resp, err := stun.Build(
+			stun.NewTransactionIDSetter(req.TransactionID),
+			stun.BindingSuccess,
+			stun.RawAttribute{Type: stun.AttrXORMappedAddress, Value: value},
+		)
 		if err != nil {
-			serverErr <- fmt.Errorf("build binding response: %w", err)
 			return
 		}
-		if err := request.AddTo(response); err != nil {
-			serverErr <- fmt.Errorf("copy transaction ID: %w", err)
-			return
-		}
-		if _, err := listener.WriteTo(response.Raw, remoteAddr); err != nil {
-			serverErr <- fmt.Errorf("write binding response: %w", err)
-			return
-		}
-		serverErr <- nil
+		_, _ = conn.WriteToUDP(resp.Raw, from)
 	}()
+}
 
-	serverAddr, ok := listener.LocalAddr().(*net.UDPAddr)
-	require.True(t, ok, "listener address should be UDP")
-	uri := &stun.URI{
-		Scheme: stun.SchemeTypeSTUN,
-		Host:   serverAddr.IP.String(),
-		Port:   serverAddr.Port,
-		Proto:  stun.ProtoTypeUDP,
+// A STUN server can send an XOR-MAPPED-ADDRESS shorter than its address family requires.
+// The probe must not report an address decoded from a truncated attribute.
+func TestProbeSTUNRejectsTruncatedXORMappedAddress(t *testing.T) {
+	tests := []struct {
+		name  string
+		value []byte
+	}{
+		{name: "empty", value: nil},
+		{name: "ipv4 truncated", value: []byte{0x00, 0x01, 0x00, 0x00, 0x01, 0x02, 0x03}},
+		{name: "ipv6 truncated", value: append([]byte{0x00, 0x02, 0x00, 0x00}, make([]byte, 15)...)},
 	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = server.Close() })
+			serveBindingResponse(t, server, tt.value)
+
+			uri, err := stun.ParseURI(fmt.Sprintf("stun:127.0.0.1:%d", server.LocalAddr().(*net.UDPAddr).Port))
+			require.NoError(t, err)
+
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			t.Cleanup(cancel)
+
+			var addr string
+			require.NotPanics(t, func() {
+				addr, err = NewStunTurnProbe(time.Minute).probeSTUN(ctx, uri)
+			})
+			assert.Error(t, err, "a truncated XOR-MAPPED-ADDRESS must not produce a probe result")
+			assert.Empty(t, addr, "no address may be reported from a truncated attribute")
+		})
+	}
+}
+
+func TestProbeSTUNReportsMappedAddress(t *testing.T) {
+	server, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = server.Close() })
+
+	value, err := xorMappedValue(net.IPv4(203, 0, 113, 7), 40000)
+	require.NoError(t, err)
+	serveBindingResponse(t, server, value)
+
+	uri, err := stun.ParseURI(fmt.Sprintf("stun:127.0.0.1:%d", server.LocalAddr().(*net.UDPAddr).Port))
+	require.NoError(t, err)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	t.Cleanup(cancel)
 
-	addr, err := NewStunTurnProbe(time.Second).probeSTUN(ctx, uri)
+	addr, err := NewStunTurnProbe(time.Minute).probeSTUN(ctx, uri)
 	require.NoError(t, err)
-	require.NotEmpty(t, addr, "STUN binding response should return a mapped address")
-	require.NoError(t, <-serverErr)
+	assert.Equal(t, "203.0.113.7:40000", addr)
 }
 
-func TestProbeTURNLocalServer(t *testing.T) {
-	for _, protocol := range []stun.ProtoType{stun.ProtoTypeUDP, stun.ProtoTypeTCP} {
-		t.Run(protocol.String(), func(t *testing.T) {
-			uri := startLocalTURNServer(t, protocol)
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			t.Cleanup(cancel)
-
-			addr, err := NewStunTurnProbe(time.Second).probeTURN(ctx, uri)
-			require.NoError(t, err)
-			host, portString, err := net.SplitHostPort(addr)
-			require.NoError(t, err)
-			require.Equal(t, "127.0.0.1", host)
-			port, err := strconv.Atoi(portString)
-			require.NoError(t, err)
-			require.Positive(t, port, "TURN allocation should return a relay port")
-		})
-	}
-}
-
-func startLocalTURNServer(t *testing.T, protocol stun.ProtoType) *stun.URI {
-	t.Helper()
-
-	const relayIP = "127.0.0.1"
-	var (
-		serverAddress string
-		closeListener func() error
-		config        turn.ServerConfig
-	)
-
-	relayAddressGenerator := &turn.RelayAddressGeneratorStatic{
-		RelayAddress: net.ParseIP(relayIP),
-		Address:      relayIP,
-	}
-	switch protocol {
-	case stun.ProtoTypeUDP:
-		listener, err := net.ListenPacket("udp4", net.JoinHostPort(relayIP, "0"))
-		require.NoError(t, err)
-		serverAddress = listener.LocalAddr().String()
-		closeListener = listener.Close
-		config.PacketConnConfigs = []turn.PacketConnConfig{{
-			PacketConn:            listener,
-			RelayAddressGenerator: relayAddressGenerator,
-		}}
-	case stun.ProtoTypeTCP:
-		listener, err := net.Listen("tcp4", net.JoinHostPort(relayIP, "0"))
-		require.NoError(t, err)
-		serverAddress = listener.Addr().String()
-		closeListener = listener.Close
-		config.ListenerConfigs = []turn.ListenerConfig{{
-			Listener:              listener,
-			RelayAddressGenerator: relayAddressGenerator,
-		}}
-	default:
-		t.Fatalf("unsupported TURN transport %s", protocol)
-	}
-
-	config.Realm = "relay-test"
-	config.AuthHandler = func(username, realm string, _ net.Addr) ([]byte, bool) {
-		if username != "test-user" || realm != config.Realm {
-			return nil, false
-		}
-		return turn.GenerateAuthKey(username, realm, "test-password"), true
-	}
-
-	server, err := turn.NewServer(config)
+// xorMappedValue returns the attribute value a STUN server would send for the given
+// address. The transaction ID only matters for IPv6, so IPv4 is enough here.
+func xorMappedValue(ip net.IP, port int) ([]byte, error) {
+	msg, err := stun.Build(stun.BindingSuccess, &stun.XORMappedAddress{IP: ip, Port: port})
 	if err != nil {
-		if closeErr := closeListener(); closeErr != nil {
-			t.Errorf("close TURN listener after server setup error: %v", closeErr)
-		}
-		require.NoError(t, err)
+		return nil, err
 	}
-	t.Cleanup(func() {
-		if err := server.Close(); err != nil {
-			t.Errorf("close TURN server: %v", err)
-		}
-	})
-
-	host, portString, err := net.SplitHostPort(serverAddress)
-	require.NoError(t, err)
-	port, err := strconv.Atoi(portString)
-	require.NoError(t, err)
-	return &stun.URI{
-		Scheme:   stun.SchemeTypeTURN,
-		Host:     host,
-		Port:     port,
-		Username: "test-user",
-		Password: "test-password",
-		Proto:    protocol,
-	}
+	return msg.Get(stun.AttrXORMappedAddress)
 }

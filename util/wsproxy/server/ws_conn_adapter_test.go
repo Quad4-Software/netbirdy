@@ -66,7 +66,8 @@ func TestAdapterHandlingConnectionClosures(t *testing.T) {
 					}}})
 			assert.NoError(t, err)
 
-			clientCtx, cancel := context.WithCancel(context.Background()) //nolint:govet
+			clientCtx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
 			clientProtocols := new(http.Protocols)
 			clientProtocols.SetUnencryptedHTTP2(true)
 			h2client := &http.Client{
