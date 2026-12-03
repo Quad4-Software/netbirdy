@@ -175,6 +175,10 @@ type Server struct {
 	// ACMEChallengeType specifies the ACME challenge type: "http-01" or "tls-alpn-01".
 	// Defaults to "tls-alpn-01" if not specified.
 	ACMEChallengeType string
+	// MinTLSVersion is the minimum TLS version accepted by public listeners.
+	// Zero uses TLS 1.3. Valid explicit values are tls.VersionTLS12 and
+	// tls.VersionTLS13.
+	MinTLSVersion uint16
 	// CertLockMethod controls how ACME certificate locks are coordinated
 	// across replicas. Default: CertLockAuto (detect environment).
 	CertLockMethod acme.CertLockMethod
@@ -862,12 +866,49 @@ func (s *Server) dialManagement() (*grpc.ClientConn, error) {
 	return conn, nil
 }
 
-func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
-	tlsConfig := &tls.Config{
-		// TLS 1.2 minimum; Go defaults already exclude older versions but
-		// pin it explicitly so config drift cannot weaken it.
-		MinVersion: tls.VersionTLS12,
+func tls12CipherSuites() []uint16 {
+	return []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+		tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
 	}
+}
+
+func effectiveMinTLSVersion(version uint16) (uint16, error) {
+	switch version {
+	case 0:
+		return tls.VersionTLS13, nil
+	case tls.VersionTLS12, tls.VersionTLS13:
+		return version, nil
+	default:
+		return 0, fmt.Errorf("unsupported minimum TLS version %#x", version)
+	}
+}
+
+func applyTLSConfigPolicy(cfg *tls.Config, minVersion uint16) {
+	cfg.MinVersion = minVersion
+	cfg.CurvePreferences = []tls.CurveID{
+		tls.X25519MLKEM768,
+		tls.X25519,
+		tls.CurveP256,
+		tls.CurveP384,
+	}
+	cfg.CipherSuites = nil
+	if minVersion == tls.VersionTLS12 {
+		cfg.CipherSuites = tls12CipherSuites()
+	}
+}
+
+func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
+	minVersion, err := effectiveMinTLSVersion(s.MinTLSVersion)
+	if err != nil {
+		return nil, err
+	}
+	tlsConfig := &tls.Config{}
+	applyTLSConfigPolicy(tlsConfig, minVersion)
 	if !s.GenerateACMECertificates {
 		s.Logger.Debug("ACME certificates disabled, using static certificates with file watching")
 		certPath := filepath.Join(s.CertificateDirectory, s.CertificateFile)
@@ -890,7 +931,6 @@ func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
 		"acme_server":    s.ACMEDirectory,
 		"challenge_type": s.ACMEChallengeType,
 	}).Debug("ACME certificates enabled, configuring certificate manager")
-	var err error
 	s.acme, err = acme.NewManager(acme.ManagerConfig{
 		CertDir:     s.CertificateDirectory,
 		ACMEURL:     s.ACMEDirectory,
@@ -922,6 +962,7 @@ func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
 		}()
 	}
 	tlsConfig = s.acme.TLSConfig()
+	applyTLSConfigPolicy(tlsConfig, minVersion)
 
 	// autocert.Manager.TLSConfig() wires its own GetCertificate, which
 	// bypasses our override that checks wildcards first.

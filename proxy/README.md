@@ -67,6 +67,15 @@ Certificates can come from ACME or from `tls.crt` and `tls.key` files in the
 certificate directory. Let's Encrypt is the default ACME provider, but another
 ACME directory can be configured.
 
+TLS 1.3 is the minimum version by default. The key exchange preference starts
+with X25519MLKEM768, the hybrid post-quantum group, then X25519, P-256, and
+P-384. Set `--min-tls-version 1.2` or `NB_PROXY_MIN_TLS_VERSION=1.2` only for
+clients that cannot use TLS 1.3. The TLS 1.2 mode accepts only ECDHE cipher
+suites with AEAD ciphers.
+
+ACME requests ECDSA P-256 certificates for current clients. The autocert
+fallback for clients that do not advertise ECDSA support is RSA 2048.
+
 ## Authentication UI
 
 The authentication UI is a Vite and React application in `web/`. It is
@@ -98,6 +107,7 @@ Flags override environment variables.
 | `-addr` | `NB_PROXY_ADDRESS` | reverse proxy listen address | `:443` |
 | `-url` | `NB_PROXY_URL` | public proxy URL | `proxy.netbird.io` |
 | `-cert-dir` | `NB_PROXY_CERTIFICATE_DIRECTORY` | certificate storage directory | `./certs` |
+| `-min-tls-version` | `NB_PROXY_MIN_TLS_VERSION` | minimum TLS version, `1.2` or `1.3` | `1.3` |
 | `-acme-certs` | `NB_PROXY_ACME_CERTIFICATES` | use ACME certificates | `false` |
 | `-acme-addr` | `NB_PROXY_ACME_ADDRESS` | HTTP-01 challenge listen address | `:80` |
 | `-acme-dir` | `NB_PROXY_ACME_DIRECTORY` | ACME directory URL | Let's Encrypt production |

@@ -4,6 +4,7 @@ package certwatch
 
 import (
 	"context"
+	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -210,6 +211,7 @@ func (w *Watcher) reload() error {
 	w.mu.Unlock()
 
 	w.logCertDetails("loaded certificate", cert.Leaf)
+	w.warnWeakCertificate(cert.Leaf)
 
 	return nil
 }
@@ -248,6 +250,20 @@ func (w *Watcher) tryReload() {
 	w.mu.Unlock()
 
 	w.logCertChange(prev, cert.Leaf)
+	w.warnWeakCertificate(cert.Leaf)
+}
+
+func (w *Watcher) warnWeakCertificate(leaf *x509.Certificate) {
+	if leaf == nil {
+		return
+	}
+	if key, ok := leaf.PublicKey.(*rsa.PublicKey); ok && key.N.BitLen() < 2048 {
+		w.logger.Warnf("certificate %q uses an RSA key below 2048 bits (%d bits)", leaf.Subject.CommonName, key.N.BitLen())
+	}
+	switch leaf.SignatureAlgorithm {
+	case x509.SHA1WithRSA, x509.ECDSAWithSHA1, x509.DSAWithSHA1:
+		w.logger.Warnf("certificate %q uses a SHA-1 signature (%s)", leaf.Subject.CommonName, leaf.SignatureAlgorithm)
+	}
 }
 
 func (w *Watcher) logCertDetails(msg string, leaf *x509.Certificate) {

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"os"
 	"os/signal"
@@ -68,6 +69,7 @@ var (
 	acmeEABKID            string
 	acmeEABHMACKey        string
 	acmeChallengeType     string
+	minTLSVersion         string
 	debugEndpoint         bool
 	debugEndpointAddr     string
 	healthAddr            string
@@ -115,6 +117,7 @@ func init() {
 	rootCmd.Flags().StringVar(&acmeEABKID, "acme-eab-kid", envStringOrDefault("NB_PROXY_ACME_EAB_KID", ""), "ACME EAB KID for account registration")
 	rootCmd.Flags().StringVar(&acmeEABHMACKey, "acme-eab-hmac-key", envStringOrDefault("NB_PROXY_ACME_EAB_HMAC_KEY", ""), "ACME EAB HMAC key for account registration")
 	rootCmd.Flags().StringVar(&acmeChallengeType, "acme-challenge-type", envStringOrDefault("NB_PROXY_ACME_CHALLENGE_TYPE", "tls-alpn-01"), "ACME challenge type: tls-alpn-01 (default, port 443 only) or http-01 (requires port 80)")
+	rootCmd.Flags().StringVar(&minTLSVersion, "min-tls-version", envStringOrDefault("NB_PROXY_MIN_TLS_VERSION", "1.3"), "Minimum TLS version for public listeners: 1.2 or 1.3")
 	rootCmd.Flags().BoolVar(&debugEndpoint, "debug-endpoint", envBoolOrDefault("NB_PROXY_DEBUG_ENDPOINT", false), "Enable debug HTTP endpoint")
 	rootCmd.Flags().StringVar(&debugEndpointAddr, "debug-endpoint-addr", envStringOrDefault("NB_PROXY_DEBUG_ENDPOINT_ADDRESS", "localhost:8444"), "Address for the debug HTTP endpoint")
 	rootCmd.Flags().StringVar(&healthAddr, "health-addr", envStringOrDefault("NB_PROXY_HEALTH_ADDRESS", "localhost:8080"), "Address for the health probe endpoint (liveness/readiness/startup)")
@@ -230,6 +233,11 @@ func runServer(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("invalid --forwarded-proto value %q: must be auto, http, or https", forwardedProto)
 	}
 
+	parsedMinTLSVersion, err := parseMinTLSVersion(minTLSVersion)
+	if err != nil {
+		return err
+	}
+
 	_, err = domain.ValidateDomains([]string{proxyDomain})
 	if err != nil {
 		return fmt.Errorf("invalid domain value %q: %w", proxyDomain, err)
@@ -275,6 +283,7 @@ func runServer(cmd *cobra.Command, args []string) error {
 		ACMEEABKID:               acmeEABKID,
 		ACMEEABHMACKey:           acmeEABHMACKey,
 		ACMEChallengeType:        acmeChallengeType,
+		MinTLSVersion:            parsedMinTLSVersion,
 		DebugEndpointEnabled:     debugEndpoint,
 		DebugEndpointAddress:     debugEndpointAddr,
 		HealthAddr:               healthAddr,
@@ -301,6 +310,17 @@ func runServer(cmd *cobra.Command, args []string) error {
 	})
 
 	return srv.ListenAndServe(ctx, addr)
+}
+
+func parseMinTLSVersion(value string) (uint16, error) {
+	switch value {
+	case "1.2":
+		return tls.VersionTLS12, nil
+	case "1.3":
+		return tls.VersionTLS13, nil
+	default:
+		return 0, fmt.Errorf("invalid --min-tls-version value %q: must be 1.2 or 1.3", value)
+	}
 }
 
 func envIntOrDefault(key string, def int) int {
