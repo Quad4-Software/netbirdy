@@ -71,6 +71,7 @@ import (
 	"github.com/netbirdio/netbird/shared/management/proto"
 	"github.com/netbirdio/netbird/trustedproxy"
 	"github.com/netbirdio/netbird/util/embeddedroots"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 // portRouter bundles a per-port Router with its listener and cancel func.
@@ -179,6 +180,9 @@ type Server struct {
 	// Zero uses TLS 1.3. Valid explicit values are tls.VersionTLS12 and
 	// tls.VersionTLS13.
 	MinTLSVersion uint16
+	// TLSProfile selects the key-exchange profile for public listeners.
+	// Empty uses the modern profile.
+	TLSProfile tlspolicy.Profile
 	// CertLockMethod controls how ACME certificate locks are coordinated
 	// across replicas. Default: CertLockAuto (detect environment).
 	CertLockMethod acme.CertLockMethod
@@ -866,49 +870,11 @@ func (s *Server) dialManagement() (*grpc.ClientConn, error) {
 	return conn, nil
 }
 
-func tls12CipherSuites() []uint16 {
-	return []uint16{
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
-	}
-}
-
-func effectiveMinTLSVersion(version uint16) (uint16, error) {
-	switch version {
-	case 0:
-		return tls.VersionTLS13, nil
-	case tls.VersionTLS12, tls.VersionTLS13:
-		return version, nil
-	default:
-		return 0, fmt.Errorf("unsupported minimum TLS version %#x", version)
-	}
-}
-
-func applyTLSConfigPolicy(cfg *tls.Config, minVersion uint16) {
-	cfg.MinVersion = minVersion
-	cfg.CurvePreferences = []tls.CurveID{
-		tls.X25519MLKEM768,
-		tls.X25519,
-		tls.CurveP256,
-		tls.CurveP384,
-	}
-	cfg.CipherSuites = nil
-	if minVersion == tls.VersionTLS12 {
-		cfg.CipherSuites = tls12CipherSuites()
-	}
-}
-
 func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
-	minVersion, err := effectiveMinTLSVersion(s.MinTLSVersion)
+	tlsConfig, err := tlspolicy.ServerConfig(s.MinTLSVersion, s.TLSProfile)
 	if err != nil {
 		return nil, err
 	}
-	tlsConfig := &tls.Config{}
-	applyTLSConfigPolicy(tlsConfig, minVersion)
 	if !s.GenerateACMECertificates {
 		s.Logger.Debug("ACME certificates disabled, using static certificates with file watching")
 		certPath := filepath.Join(s.CertificateDirectory, s.CertificateFile)
@@ -962,7 +928,9 @@ func (s *Server) configureTLS(ctx context.Context) (*tls.Config, error) {
 		}()
 	}
 	tlsConfig = s.acme.TLSConfig()
-	applyTLSConfigPolicy(tlsConfig, minVersion)
+	if err := tlspolicy.ApplyServer(tlsConfig, s.MinTLSVersion, s.TLSProfile); err != nil {
+		return nil, err
+	}
 
 	// autocert.Manager.TLSConfig() wires its own GetCertificate, which
 	// bypasses our override that checks wildcards first.

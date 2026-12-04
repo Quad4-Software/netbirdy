@@ -18,6 +18,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 func writeTLSConfigTestCert(t *testing.T, dir string) {
@@ -149,18 +151,5 @@ func TestTLS12OptInUsesECDHEAEAD(t *testing.T) {
 	require.NoError(t, clientResult.err)
 	require.NoError(t, serverResult.err)
 	assert.Equal(t, uint16(tls.VersionTLS12), clientResult.state.Version)
-	assert.Contains(t, tls12CipherSuites(), clientResult.state.CipherSuite)
-}
-
-func TestEffectiveMinTLSVersion(t *testing.T) {
-	version, err := effectiveMinTLSVersion(0)
-	require.NoError(t, err)
-	assert.Equal(t, uint16(tls.VersionTLS13), version)
-
-	version, err = effectiveMinTLSVersion(tls.VersionTLS12)
-	require.NoError(t, err)
-	assert.Equal(t, uint16(tls.VersionTLS12), version)
-
-	_, err = effectiveMinTLSVersion(tls.VersionTLS11)
-	require.Error(t, err)
+	assert.Contains(t, tlspolicy.TLS12CipherSuites(), clientResult.state.CipherSuite)
 }

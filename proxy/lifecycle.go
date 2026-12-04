@@ -9,6 +9,7 @@ import (
 	"github.com/netbirdio/netbird/client/embed"
 	"github.com/netbirdio/netbird/proxy/internal/acme"
 	"github.com/netbirdio/netbird/trustedproxy"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 // Config bundles every knob the proxy reads at construction time. It mirrors
@@ -68,6 +69,8 @@ type Config struct {
 	// Zero uses TLS 1.3. Valid explicit values are tls.VersionTLS12 and
 	// tls.VersionTLS13.
 	MinTLSVersion uint16
+	// TLSProfile selects the key-exchange profile for public listeners.
+	TLSProfile tlspolicy.Profile
 	// CertLockMethod controls how ACME certificate locks are coordinated
 	// across replicas.
 	CertLockMethod acme.CertLockMethod
@@ -163,6 +166,7 @@ func New(ctx context.Context, cfg Config) *Server {
 		ACMEEABHMACKey:           cfg.ACMEEABHMACKey,
 		ACMEChallengeType:        cfg.ACMEChallengeType,
 		MinTLSVersion:            cfg.MinTLSVersion,
+		TLSProfile:               cfg.TLSProfile,
 		CertLockMethod:           cfg.CertLockMethod,
 		WildcardCertDir:          cfg.WildcardCertDir,
 		DebugEndpointEnabled:     cfg.DebugEndpointEnabled,
