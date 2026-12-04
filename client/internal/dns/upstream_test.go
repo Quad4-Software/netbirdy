@@ -712,18 +712,27 @@ func TestExchangeWithFallback_UDPFallbackToTCP(t *testing.T) {
 		}
 	})
 
-	udpPC, err := net.ListenPacket("udp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := udpPC.LocalAddr().String()
+	var udpPC net.PacketConn
+	var tcpLn net.Listener
+	var addr string
+	for range 10 {
+		var err error
+		udpPC, err = net.ListenPacket("udp", "127.0.0.1:0")
+		require.NoError(t, err)
+		addr = udpPC.LocalAddr().String()
+		tcpLn, err = net.Listen("tcp", addr)
+		if err == nil {
+			break
+		}
+		_ = udpPC.Close()
+	}
+	require.NotNil(t, tcpLn, "could not reserve the same UDP and TCP port")
 
 	udpServer := &dns.Server{
 		PacketConn: udpPC,
 		Net:        "udp",
 		Handler:    udpHandler,
 	}
-
-	tcpLn, err := net.Listen("tcp", addr)
-	require.NoError(t, err)
 
 	tcpServer := &dns.Server{
 		Listener: tcpLn,
