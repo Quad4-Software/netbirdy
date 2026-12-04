@@ -9,6 +9,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/netbirdio/netbird/util/embeddedroots"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 func ClientQUICTLSConfig() *tls.Config {
@@ -18,8 +19,10 @@ func ClientQUICTLSConfig() *tls.Config {
 		certPool = embeddedroots.Get()
 	}
 
-	return &tls.Config{
+	config := &tls.Config{
 		NextProtos: []string{NBalpn},
 		RootCAs:    certPool,
 	}
+	tlspolicy.ApplyClient(config)
+	return config
 }

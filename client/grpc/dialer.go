@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/netbirdio/netbird/util/embeddedroots"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 // Backoff returns a backoff configuration for gRPC calls
@@ -38,9 +39,7 @@ func CreateConnection(ctx context.Context, addr string, tlsEnabled bool, compone
 			certPool = embeddedroots.Get()
 		}
 
-		transportOption = grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{
-			RootCAs: certPool,
-		}))
+		transportOption = grpc.WithTransportCredentials(credentials.NewTLS(clientTLSConfig(certPool)))
 	}
 
 	connCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -63,4 +62,10 @@ func CreateConnection(ctx context.Context, addr string, tlsEnabled bool, compone
 	}
 
 	return conn, nil
+}
+
+func clientTLSConfig(certPool *x509.CertPool) *tls.Config {
+	config := &tls.Config{RootCAs: certPool}
+	tlspolicy.ApplyClient(config)
+	return config
 }

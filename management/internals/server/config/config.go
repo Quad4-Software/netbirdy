@@ -183,6 +183,10 @@ type HttpServerConfig struct {
 	CertFile string
 	// CertKey is the location of the certificate private key
 	CertKey string
+	// MinTLSVersion is the minimum TLS version for terminated TLS listeners: "1.2" or "1.3". Empty uses TLS 1.3.
+	MinTLSVersion string
+	// TLSProfile selects the key-exchange profile: "modern" or "strict". Empty uses modern.
+	TLSProfile string
 	// AuthClientID is the client id used for proxy SSO auth
 	AuthClientID string
 	// AuthAudience identifies the recipients that the JWT is intended for (aud in JWT)

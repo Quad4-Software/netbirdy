@@ -29,6 +29,7 @@ import (
 	"github.com/netbirdio/netbird/trustedproxy"
 	"github.com/netbirdio/netbird/util"
 	"github.com/netbirdio/netbird/util/sandbox"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 	"github.com/netbirdio/netbird/version"
 )
 
@@ -50,6 +51,8 @@ type Config struct {
 	LetsencryptAWSRoute53    bool
 	TlsCertFile              string
 	TlsKeyFile               string
+	MinTLSVersion            string
+	TLSProfile               string
 	AuthSecret               string
 	LogLevel                 string
 	LogFile                  string
@@ -98,6 +101,24 @@ func (c Config) Validate() error {
 		}
 	}
 
+	minVersion := uint16(0)
+	if c.MinTLSVersion != "" {
+		parsed, err := tlspolicy.ParseMinVersion(c.MinTLSVersion)
+		if err != nil {
+			return fmt.Errorf("invalid --min-tls-version: %w", err)
+		}
+		minVersion = parsed
+	} else {
+		minVersion = tls.VersionTLS13
+	}
+	profile, err := tlspolicy.ParseProfile(c.TLSProfile)
+	if err != nil {
+		return fmt.Errorf("invalid --tls-profile: %w", err)
+	}
+	if err := tlspolicy.Validate(profile, minVersion); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -133,6 +154,8 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(&cobraConfig.LetsencryptAWSRoute53, "letsencrypt-aws-route53", false, "use AWS Route 53 for Let's Encrypt DNS challenge")
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.TlsCertFile, "tls-cert-file", "c", "", "")
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.TlsKeyFile, "tls-key-file", "k", "", "")
+	rootCmd.PersistentFlags().StringVar(&cobraConfig.MinTLSVersion, "min-tls-version", "1.3", "Minimum TLS version for terminated TLS listeners: 1.2 or 1.3")
+	rootCmd.PersistentFlags().StringVar(&cobraConfig.TLSProfile, "tls-profile", "modern", "TLS key-exchange profile for terminated listeners: modern or strict")
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.AuthSecret, "auth-secret", "s", "", "secret Management signs legacy relay tokens with; required unless --peer-auth-required is set, and not allowed with it")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.LogLevel, "log-level", "info", "log level")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.LogFile, "log-file", "console", "log file")
@@ -419,7 +442,7 @@ func handleTLSConfig(cfg *Config) (*tls.Config, bool, error) {
 		if err != nil {
 			return nil, false, fmt.Errorf("%s", err)
 		}
-		return tlsCfg, true, nil
+		return applyRelayTLSPolicy(cfg, tlsCfg)
 	}
 
 	if cfg.HasLetsEncrypt() {
@@ -428,7 +451,7 @@ func handleTLSConfig(cfg *Config) (*tls.Config, bool, error) {
 		if err != nil {
 			return nil, false, fmt.Errorf("%s", err)
 		}
-		return tlsCfg, true, nil
+		return applyRelayTLSPolicy(cfg, tlsCfg)
 	}
 
 	if cfg.HasCertConfig() {
@@ -437,9 +460,28 @@ func handleTLSConfig(cfg *Config) (*tls.Config, bool, error) {
 		if err != nil {
 			return nil, false, fmt.Errorf("%s", err)
 		}
-		return tlsCfg, true, nil
+		return applyRelayTLSPolicy(cfg, tlsCfg)
 	}
 	return nil, false, nil
+}
+
+func applyRelayTLSPolicy(cfg *Config, tlsCfg *tls.Config) (*tls.Config, bool, error) {
+	minVersion := uint16(0)
+	if cfg.MinTLSVersion != "" {
+		parsed, err := tlspolicy.ParseMinVersion(cfg.MinTLSVersion)
+		if err != nil {
+			return nil, false, err
+		}
+		minVersion = parsed
+	}
+	profile, err := tlspolicy.ParseProfile(cfg.TLSProfile)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := tlspolicy.ApplyServer(tlsCfg, minVersion, profile); err != nil {
+		return nil, false, err
+	}
+	return tlsCfg, true, nil
 }
 
 func setupTLSCertManager(letsencryptDataDir string, letsencryptDomains ...string) (*tls.Config, error) {

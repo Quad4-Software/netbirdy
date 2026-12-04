@@ -847,9 +847,9 @@ func (s *Server) dialManagement() (*grpc.ClientConn, error) {
 			// Fall back to embedded CAs if no OS-provided ones are available.
 			certPool = embeddedroots.Get()
 		}
-		creds = credentials.NewTLS(&tls.Config{
-			RootCAs: certPool,
-		})
+		tlsConfig := &tls.Config{RootCAs: certPool}
+		tlspolicy.ApplyClient(tlsConfig)
+		creds = credentials.NewTLS(tlsConfig)
 	}
 	s.Logger.WithFields(log.Fields{
 		"gRPC_address": mgmtURL.Host,

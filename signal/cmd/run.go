@@ -28,6 +28,7 @@ import (
 	"github.com/netbirdio/netbird/signal/server"
 	"github.com/netbirdio/netbird/util"
 	"github.com/netbirdio/netbird/util/sandbox"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 	"github.com/netbirdio/netbird/util/wsproxy"
 	wsproxyserver "github.com/netbirdio/netbird/util/wsproxy/server"
 	"github.com/netbirdio/netbird/version"
@@ -61,6 +62,8 @@ var (
 	signalLetsencryptListen  string
 	signalCertFile           string
 	signalCertKey            string
+	signalMinTLSVersion      string
+	signalTLSProfile         string
 
 	// Peer auth: tokens bound to the peer keys, signed with Management's Ed25519 key
 	peerAuthPublicKeys []string
@@ -312,9 +315,27 @@ func getTLSConfigurations() ([]grpc.ServerOption, *autocert.Manager, *tls.Config
 		log.Infof("setting up TLS with custom certificates.")
 	}
 
+	if err := applySignalTLSPolicy(tlsConfig); err != nil {
+		return nil, certManager, nil, err
+	}
 	transportCredentials := credentials.NewTLS(tlsConfig)
 
 	return []grpc.ServerOption{grpc.Creds(transportCredentials)}, certManager, tlsConfig, err
+}
+
+func applySignalTLSPolicy(config *tls.Config) error {
+	minVersion, err := tlspolicy.ParseMinVersion(signalMinTLSVersion)
+	if err != nil {
+		return fmt.Errorf("invalid --min-tls-version: %w", err)
+	}
+	profile, err := tlspolicy.ParseProfile(signalTLSProfile)
+	if err != nil {
+		return fmt.Errorf("invalid --tls-profile: %w", err)
+	}
+	if err := tlspolicy.Validate(profile, minVersion); err != nil {
+		return err
+	}
+	return tlspolicy.ApplyServer(config, minVersion, profile)
 }
 
 func startServerWithCertManager(certManager *autocert.Manager, grpcRootHandler http.Handler) (net.Listener, error) {
@@ -421,5 +442,7 @@ func init() {
 	runCmd.PersistentFlags().BoolVar(&peerAuthRequired, "peer-auth-required", false, "refuse peers that present no token bound to their keys")
 	runCmd.PersistentFlags().BoolVar(&peerAuthCheckTime, "peer-auth-check-time", false, "refuse peer auth proofs signed more than 10 minutes away from this Signal's clock; enable only when every peer clock is in sync. Off, a proof is valid as long as its token")
 	runCmd.PersistentFlags().StringVar(&signalCertKey, "cert-key", "", "Location of your SSL certificate private key. Can be used when you have an existing certificate and don't want a new certificate be generated automatically. If letsencrypt-domain is specified this property has no effect")
+	runCmd.PersistentFlags().StringVar(&signalMinTLSVersion, "min-tls-version", "1.3", "Minimum TLS version for terminated TLS listeners: 1.2 or 1.3")
+	runCmd.PersistentFlags().StringVar(&signalTLSProfile, "tls-profile", "modern", "TLS key-exchange profile for terminated listeners: modern or strict")
 	setFlagsFromEnvVars(runCmd)
 }

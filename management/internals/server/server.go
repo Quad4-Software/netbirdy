@@ -250,7 +250,15 @@ func (s *BaseServer) start(ctx context.Context) (err error) {
 			rootHandler = s.certManager.HTTPHandler(rootHandler)
 			s.listener = s.certManager.Listener()
 		} else {
-			s.listener, err = tls.Listen("tcp", fmt.Sprintf(":%d", s.mgmtPort), s.certManager.TLSConfig())
+			managerTLSConfig := s.certManager.TLSConfig()
+			minVersion, profile := "", ""
+			if s.Config.HttpConfig != nil {
+				minVersion, profile = s.Config.HttpConfig.MinTLSVersion, s.Config.HttpConfig.TLSProfile
+			}
+			if err := applyManagementTLSPolicy(managerTLSConfig, minVersion, profile); err != nil {
+				return fmt.Errorf("invalid TLS policy: %w", err)
+			}
+			s.listener, err = tls.Listen("tcp", fmt.Sprintf(":%d", s.mgmtPort), managerTLSConfig)
 			if err != nil {
 				return fmt.Errorf("failed creating TLS listener on port %d: %v", s.mgmtPort, err)
 			}
@@ -321,7 +329,7 @@ func (s *BaseServer) setupTLS(ctx context.Context) (bool, error) {
 		s.certManager = certManager
 		return true, nil
 	case s.Config.HttpConfig.CertFile != "" && s.Config.HttpConfig.CertKey != "":
-		tlsConfig, err := loadTLSConfig(s.Config.HttpConfig.CertFile, s.Config.HttpConfig.CertKey)
+		tlsConfig, err := loadTLSConfig(s.Config.HttpConfig.CertFile, s.Config.HttpConfig.CertKey, s.Config.HttpConfig.MinTLSVersion, s.Config.HttpConfig.TLSProfile)
 		if err != nil {
 			log.WithContext(ctx).Errorf("cannot load TLS credentials: %v", err)
 			return false, err
@@ -514,7 +522,15 @@ func (s *BaseServer) serveLetsEncryptChallenges(ctx context.Context) error {
 		return nil
 	}
 
-	cml, err := tls.Listen("tcp", s.letsEncryptListenAddress, s.certManager.TLSConfig())
+	challengeTLSConfig := s.certManager.TLSConfig()
+	minVersion, profile := "", ""
+	if s.Config.HttpConfig != nil {
+		minVersion, profile = s.Config.HttpConfig.MinTLSVersion, s.Config.HttpConfig.TLSProfile
+	}
+	if err := applyManagementTLSPolicy(challengeTLSConfig, minVersion, profile); err != nil {
+		return fmt.Errorf("invalid TLS policy: %w", err)
+	}
+	cml, err := tls.Listen("tcp", s.letsEncryptListenAddress, challengeTLSConfig)
 	if err != nil {
 		return fmt.Errorf("create LetsEncrypt challenge listener on %s: %w", s.letsEncryptListenAddress, err)
 	}

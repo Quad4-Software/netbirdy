@@ -242,6 +242,12 @@ func ApplyCommandLineOverrides(cfg *nbconfig.Config) {
 		httpConfig.CertFile = certFile
 		httpConfig.CertKey = certKey
 	}
+	if minTLSVersion != "" {
+		ensureHttpConfig(cfg).MinTLSVersion = minTLSVersion
+	}
+	if tlsProfile != "" {
+		ensureHttpConfig(cfg).TLSProfile = tlsProfile
+	}
 }
 
 // ensureHttpConfig creates the HttpConfig section only when a flag writes to

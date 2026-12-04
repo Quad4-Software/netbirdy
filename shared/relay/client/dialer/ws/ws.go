@@ -16,6 +16,7 @@ import (
 	nbnet "github.com/netbirdio/netbird/client/net"
 	"github.com/netbirdio/netbird/shared/relay"
 	"github.com/netbirdio/netbird/util/embeddedroots"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 type Dialer struct {
@@ -119,10 +120,7 @@ func httpClientNbDialer(serverName string, underlyingOut *net.Conn) *http.Client
 			}
 			return c, err
 		},
-		TLSClientConfig: &tls.Config{
-			RootCAs:    certPool,
-			ServerName: serverName,
-		},
+		TLSClientConfig: clientTLSConfig(certPool, serverName),
 		// The transport serves a single handshake. Without this, a failed
 		// handshake leaves its connection in an idle pool nobody closes.
 		DisableKeepAlives: true,
@@ -131,4 +129,13 @@ func httpClientNbDialer(serverName string, underlyingOut *net.Conn) *http.Client
 	return &http.Client{
 		Transport: customTransport,
 	}
+}
+
+func clientTLSConfig(certPool *x509.CertPool, serverName string) *tls.Config {
+	config := &tls.Config{
+		RootCAs:    certPool,
+		ServerName: serverName,
+	}
+	tlspolicy.ApplyClient(config)
+	return config
 }

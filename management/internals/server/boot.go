@@ -55,6 +55,7 @@ import (
 	"github.com/netbirdio/netbird/shared/ratelimit"
 	"github.com/netbirdio/netbird/trustedproxy"
 	"github.com/netbirdio/netbird/util/crypt"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 const (
@@ -354,10 +355,14 @@ func (s *BaseServer) GRPCServer() *grpc.Server {
 			if err != nil {
 				log.Fatalf("failed to create certificate service: %v", err)
 			}
-			transportCredentials := credentials.NewTLS(certManager.TLSConfig())
+			managerTLSConfig := certManager.TLSConfig()
+			if err := applyManagementTLSPolicy(managerTLSConfig, s.Config.HttpConfig.MinTLSVersion, s.Config.HttpConfig.TLSProfile); err != nil {
+				log.Fatalf("invalid TLS policy: %v", err)
+			}
+			transportCredentials := credentials.NewTLS(managerTLSConfig)
 			gRPCOpts = append(gRPCOpts, grpc.Creds(transportCredentials))
 		} else if s.Config.HttpConfig.CertFile != "" && s.Config.HttpConfig.CertKey != "" {
-			tlsConfig, err := loadTLSConfig(s.Config.HttpConfig.CertFile, s.Config.HttpConfig.CertKey)
+			tlsConfig, err := loadTLSConfig(s.Config.HttpConfig.CertFile, s.Config.HttpConfig.CertKey, s.Config.HttpConfig.MinTLSVersion, s.Config.HttpConfig.TLSProfile)
 			if err != nil {
 				log.Fatalf("cannot load TLS credentials: %v", err)
 			}
@@ -495,7 +500,7 @@ func (s *BaseServer) AccessLogsManager() accesslogs.Manager {
 	})
 }
 
-func loadTLSConfig(certFile, certKey string) (*tls.Config, error) {
+func loadTLSConfig(certFile, certKey, minVersionValue, profileValue string) (*tls.Config, error) {
 	// Load server's certificate and private key
 	serverCert, err := tls.LoadX509KeyPair(certFile, certKey)
 	if err != nil {
@@ -510,8 +515,27 @@ func loadTLSConfig(certFile, certKey string) (*tls.Config, error) {
 			"h2", "http/1.1", // enable HTTP/2
 		},
 	}
+	if err := applyManagementTLSPolicy(config, minVersionValue, profileValue); err != nil {
+		return nil, err
+	}
 
 	return config, nil
+}
+
+func applyManagementTLSPolicy(config *tls.Config, minVersionValue, profileValue string) error {
+	minVersion := uint16(0)
+	if minVersionValue != "" {
+		parsed, err := tlspolicy.ParseMinVersion(minVersionValue)
+		if err != nil {
+			return err
+		}
+		minVersion = parsed
+	}
+	profile, err := tlspolicy.ParseProfile(profileValue)
+	if err != nil {
+		return err
+	}
+	return tlspolicy.ApplyServer(config, minVersion, profile)
 }
 
 func unaryInterceptor(
