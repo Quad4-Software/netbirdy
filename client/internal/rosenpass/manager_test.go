@@ -410,3 +410,13 @@ func TestHandler_SetInterfaceAfterAddPeer_StillReceivesKey(t *testing.T) {
 	require.Len(t, iface.calls, 1)
 	require.Equal(t, wgKey.String(), iface.calls[0].peerKey)
 }
+
+func TestOnConnectedWarnsOnceForUnsupportedPeer(t *testing.T) {
+	m := newTestManager(0x01, nil)
+	remoteWGKey := validWGKey(t, 2)
+
+	m.OnConnected(remoteWGKey, nil, "100.1.1.1", "")
+	m.OnConnected(remoteWGKey, nil, "100.1.1.1", "")
+
+	require.Len(t, m.warnedUnsupported, 1)
+}

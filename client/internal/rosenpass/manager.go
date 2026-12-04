@@ -38,18 +38,19 @@ type rpServer interface {
 }
 
 type Manager struct {
-	ifaceName    string
-	localWgKey   wgtypes.Key
-	spk          []byte
-	ssk          []byte
-	rpKeyHash    string
-	preSharedKey *[32]byte
-	rpPeerIDs    map[string]*rp.PeerID
-	rpWgHandler  *NetbirdHandler
-	server       rpServer
-	lock         sync.Mutex
-	port         int
-	wgIface      PresharedKeySetter
+	ifaceName         string
+	localWgKey        wgtypes.Key
+	spk               []byte
+	ssk               []byte
+	rpKeyHash         string
+	preSharedKey      *[32]byte
+	rpPeerIDs         map[string]*rp.PeerID
+	warnedUnsupported map[string]struct{}
+	rpWgHandler       *NetbirdHandler
+	server            rpServer
+	lock              sync.Mutex
+	port              int
+	wgIface           PresharedKeySetter
 }
 
 // NewManager creates a new Rosenpass manager. localWgKey is the local
@@ -63,13 +64,14 @@ func NewManager(preSharedKey *wgtypes.Key, wgIfaceName string, localWgKey wgtype
 	rpKeyHash := hashRosenpassKey(public)
 	log.Tracef("generated new rosenpass key pair with public key %s", rpKeyHash)
 	return &Manager{
-		ifaceName:    wgIfaceName,
-		localWgKey:   localWgKey,
-		rpKeyHash:    rpKeyHash,
-		spk:          public,
-		ssk:          secret,
-		preSharedKey: (*[32]byte)(preSharedKey),
-		rpPeerIDs:    make(map[string]*rp.PeerID),
+		ifaceName:         wgIfaceName,
+		localWgKey:        localWgKey,
+		rpKeyHash:         rpKeyHash,
+		spk:               public,
+		ssk:               secret,
+		preSharedKey:      (*[32]byte)(preSharedKey),
+		rpPeerIDs:         make(map[string]*rp.PeerID),
+		warnedUnsupported: make(map[string]struct{}),
 		// rpWgHandler is created here (instead of only in generateConfig) so it
 		// is never nil between NewManager and Run(). Otherwise an early
 		// OnConnected call (race observed on Android, issue #4341) panics on
@@ -278,7 +280,14 @@ func (m *Manager) OnConnected(remoteWireGuardKey string, remoteRosenpassPubKey [
 	defer m.lock.Unlock()
 
 	if remoteRosenpassPubKey == nil {
-		log.Warnf("remote peer with public key %s does not support rosenpass", remoteWireGuardKey)
+		if m.warnedUnsupported == nil {
+			m.warnedUnsupported = make(map[string]struct{})
+		}
+		if _, warned := m.warnedUnsupported[remoteWireGuardKey]; !warned {
+			m.warnedUnsupported[remoteWireGuardKey] = struct{}{}
+			log.Warn("rosenpass permissive mode is using a non-post-quantum key exchange for a peer")
+		}
+		log.Debugf("remote peer with public key %s does not support rosenpass", remoteWireGuardKey)
 		return
 	}
 

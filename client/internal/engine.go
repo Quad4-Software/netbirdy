@@ -2144,6 +2144,7 @@ func (e *Engine) createPeerConn(pubKey string, allowedIPs []netip.Prefix, agentV
 		peerConn.SetOnConnected(e.rpManager.OnConnected)
 		peerConn.SetOnDisconnected(e.rpManager.OnDisconnected)
 		peerConn.SetRosenpassInitializedPresharedKeyValidator(e.rpManager.IsPresharedKeyInitialized)
+		e.statusRecorder.SetRosenpassProtectedValidator(e.rpManager.IsPresharedKeyInitialized)
 	}
 
 	return peerConn, nil

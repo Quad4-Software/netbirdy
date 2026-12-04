@@ -83,10 +83,11 @@ type State struct {
 	BytesRx                    int64
 	Latency                    time.Duration
 	// LatencyNoise is the uncertainty of Latency on a jittery path
-	LatencyNoise     time.Duration
-	RosenpassEnabled bool
-	SSHHostKey       []byte
-	routes           map[string]struct{}
+	LatencyNoise       time.Duration
+	RosenpassEnabled   bool
+	RosenpassProtected bool
+	SSHHostKey         []byte
+	routes             map[string]struct{}
 }
 
 // AddRoute add a single route to routes map
@@ -269,19 +270,20 @@ type Status struct {
 	activeRoutePeers map[route.HAUniqueID]string
 	changeNotify     map[string]map[string]*StatusChangeSubscription // map[peerID]map[subscriptionID]*StatusChangeSubscription
 	// routerSeq stamps router-state snapshots, see routerSnapshot
-	routerSeq           uint64
-	signalState         bool
-	signalError         error
-	managementState     bool
-	managementError     error
-	relayStates         []relay.ProbeResult
-	localPeer           LocalPeerState
-	offlinePeers        []State
-	mgmAddress          string
-	signalAddress       string
-	notifier            *notifier
-	rosenpassEnabled    bool
-	rosenpassPermissive bool
+	routerSeq                   uint64
+	signalState                 bool
+	signalError                 error
+	managementState             bool
+	managementError             error
+	relayStates                 []relay.ProbeResult
+	localPeer                   LocalPeerState
+	offlinePeers                []State
+	mgmAddress                  string
+	signalAddress               string
+	notifier                    *notifier
+	rosenpassEnabled            bool
+	rosenpassPermissive         bool
+	rosenpassProtectedValidator func(string) bool
 	// sessionExpiresAt is the absolute UTC instant at which the peer's SSO
 	// session expires. Zero when the peer is not SSO-tracked or login
 	// expiration is disabled. Populated from management LoginResponse /
@@ -1018,6 +1020,13 @@ func (d *Status) UpdateManagementAddress(mgmAddress string) {
 	d.mgmAddress = mgmAddress
 }
 
+// SetRosenpassProtectedValidator sets the dynamic Rosenpass PSK check used in status snapshots.
+func (d *Status) SetRosenpassProtectedValidator(validator func(string) bool) {
+	d.mux.Lock()
+	defer d.mux.Unlock()
+	d.rosenpassProtectedValidator = validator
+}
+
 // UpdateRosenpass update the Rosenpass configuration
 func (d *Status) UpdateRosenpass(rosenpassEnabled, rosenpassPermissive bool) {
 	d.mux.Lock()
@@ -1258,9 +1267,19 @@ func (d *Status) GetPeerStates() []State {
 
 	states := make([]State, 0, d.numOfPeers())
 	for _, state := range d.peers {
-		states = append(states, state)
+		states = append(states, d.withRosenpassProtectionLocked(state))
 	}
-	return append(states, d.offlinePeers...)
+	for _, state := range d.offlinePeers {
+		states = append(states, d.withRosenpassProtectionLocked(state))
+	}
+	return states
+}
+
+func (d *Status) withRosenpassProtectionLocked(state State) State {
+	if d.rosenpassProtectedValidator != nil {
+		state.RosenpassProtected = d.rosenpassProtectedValidator(state.PubKey)
+	}
+	return state
 }
 
 // GetFullStatus gets full status
@@ -1280,10 +1299,11 @@ func (d *Status) GetFullStatus() FullStatus {
 	fullStatus.LocalPeerState = d.localPeer
 
 	for _, status := range d.peers {
-		fullStatus.Peers = append(fullStatus.Peers, status)
+		fullStatus.Peers = append(fullStatus.Peers, d.withRosenpassProtectionLocked(status))
 	}
-
-	fullStatus.Peers = append(fullStatus.Peers, d.offlinePeers...)
+	for _, status := range d.offlinePeers {
+		fullStatus.Peers = append(fullStatus.Peers, d.withRosenpassProtectionLocked(status))
+	}
 	fullStatus.Events = d.GetEventHistory()
 	return fullStatus
 }
@@ -1682,6 +1702,7 @@ func (fs FullStatus) ToProto() *proto.FullStatus {
 			BytesRx:                    peerState.BytesRx,
 			BytesTx:                    peerState.BytesTx,
 			RosenpassEnabled:           peerState.RosenpassEnabled,
+			RosenpassProtected:         peerState.RosenpassProtected,
 			Networks:                   networks,
 			Latency:                    durationpb.New(peerState.Latency),
 			SshHostKey:                 peerState.SSHHostKey,

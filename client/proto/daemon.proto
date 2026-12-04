@@ -451,6 +451,7 @@ message PeerState {
   string relayAddress = 18;
   bytes sshHostKey = 19;
   string ipv6 = 20;
+  bool rosenpassProtected = 21;
 }
 
 // LocalPeerState contains the latest state of the local peer

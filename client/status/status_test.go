@@ -313,6 +313,7 @@ func TestParsingToJSON(t *testing.T) {
                 "transferSent": 100,
 				"latency": 10000000,
                 "quantumResistance": false,
+                "postQuantumProtected": false,
                 "networks": [
                   "10.1.0.0/24"
                 ]
@@ -338,6 +339,7 @@ func TestParsingToJSON(t *testing.T) {
                 "transferSent": 1000,
 				"latency": 10000000,
                 "quantumResistance": false,
+                "postQuantumProtected": false,
                 "networks": null
               }
             ]
@@ -451,6 +453,7 @@ func TestParsingToYAML(t *testing.T) {
           transferSent: 100
           latency: 10ms
           quantumResistance: false
+          postQuantumProtected: false
           networks:
             - 10.1.0.0/24
         - fqdn: peer-2.awesome-domain.com
@@ -471,6 +474,7 @@ func TestParsingToYAML(t *testing.T) {
           transferSent: 1000
           latency: 10ms
           quantumResistance: false
+          postQuantumProtected: false
           networks: []
 cliVersion: development
 daemonVersion: 0.14.1
@@ -556,6 +560,7 @@ func TestParsingToDetail(t *testing.T) {
   Last WireGuard handshake: %s
   Transfer status (received/sent) 200 B/100 B
   Quantum resistance: false
+  Post-quantum protected: false
   Networks: 10.1.0.0/24
   Latency: 10ms
 
@@ -572,6 +577,7 @@ func TestParsingToDetail(t *testing.T) {
   Last WireGuard handshake: %s
   Transfer status (received/sent) 2.0 KiB/1000 B
   Quantum resistance: false
+  Post-quantum protected: false
   Networks: -
   Latency: 10ms
 

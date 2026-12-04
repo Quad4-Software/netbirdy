@@ -1772,6 +1772,7 @@ type PeerState struct {
 	RelayAddress               string                 `protobuf:"bytes,18,opt,name=relayAddress,proto3" json:"relayAddress,omitempty"`
 	SshHostKey                 []byte                 `protobuf:"bytes,19,opt,name=sshHostKey,proto3" json:"sshHostKey,omitempty"`
 	Ipv6                       string                 `protobuf:"bytes,20,opt,name=ipv6,proto3" json:"ipv6,omitempty"`
+	RosenpassProtected         bool                   `protobuf:"varint,21,opt,name=rosenpassProtected,proto3" json:"rosenpassProtected,omitempty"`
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
@@ -1937,6 +1938,13 @@ func (x *PeerState) GetIpv6() string {
 		return x.Ipv6
 	}
 	return ""
+}
+
+func (x *PeerState) GetRosenpassProtected() bool {
+	if x != nil {
+		return x.RosenpassProtected
+	}
+	return false
 }
 
 // LocalPeerState contains the latest state of the local peer
@@ -7956,7 +7964,7 @@ const file_daemon_proto_rawDesc = "" +
 	"\x12disableVNCApproval\x18\x1f \x01(\bR\x12disableVNCApproval\x12*\n" +
 	"\x10mDMManagedFields\x18\x1c \x03(\tR\x10mDMManagedFields\x12\x1f\n" +
 	"\vforce_relay\x18  \x01(\bR\n" +
-	"forceRelay\"\x92\x06\n" +
+	"forceRelay\"\xc2\x06\n" +
 	"\tPeerState\x12\x0e\n" +
 	"\x02IP\x18\x01 \x01(\tR\x02IP\x12\x16\n" +
 	"\x06pubKey\x18\x02 \x01(\tR\x06pubKey\x12\x1e\n" +
@@ -7981,7 +7989,8 @@ const file_daemon_proto_rawDesc = "" +
 	"\n" +
 	"sshHostKey\x18\x13 \x01(\fR\n" +
 	"sshHostKey\x12\x12\n" +
-	"\x04ipv6\x18\x14 \x01(\tR\x04ipv6\"\x9c\x02\n" +
+	"\x04ipv6\x18\x14 \x01(\tR\x04ipv6\x12.\n" +
+	"\x12rosenpassProtected\x18\x15 \x01(\bR\x12rosenpassProtected\"\x9c\x02\n" +
 	"\x0eLocalPeerState\x12\x0e\n" +
 	"\x02IP\x18\x01 \x01(\tR\x02IP\x12\x16\n" +
 	"\x06pubKey\x18\x02 \x01(\tR\x06pubKey\x12(\n" +

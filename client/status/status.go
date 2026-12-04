@@ -80,6 +80,7 @@ type PeerStateDetailOutput struct {
 	TransferSent           int64            `json:"transferSent" yaml:"transferSent"`
 	Latency                time.Duration    `json:"latency" yaml:"latency"`
 	RosenpassEnabled       bool             `json:"quantumResistance" yaml:"quantumResistance"`
+	RosenpassProtected     bool             `json:"postQuantumProtected" yaml:"postQuantumProtected"`
 	Networks               []string         `json:"networks" yaml:"networks"`
 }
 
@@ -401,6 +402,7 @@ func mapPeers(
 			TransferSent:           transferSent,
 			Latency:                pbPeerState.GetLatency().AsDuration(),
 			RosenpassEnabled:       pbPeerState.GetRosenpassEnabled(),
+			RosenpassProtected:     pbPeerState.GetRosenpassProtected(),
 			Networks:               pbPeerState.GetNetworks(),
 		}
 
@@ -775,6 +777,7 @@ func ToProtoFullStatus(fullStatus peer.FullStatus) *proto.FullStatus {
 			BytesRx:                    peerState.BytesRx,
 			BytesTx:                    peerState.BytesTx,
 			RosenpassEnabled:           peerState.RosenpassEnabled,
+			RosenpassProtected:         peerState.RosenpassProtected,
 			Networks:                   maps.Keys(peerState.GetRoutes()),
 			Latency:                    durationpb.New(peerState.Latency),
 			SshHostKey:                 peerState.SSHHostKey,
@@ -888,6 +891,7 @@ func parsePeers(peers PeersStateOutput, rosenpassEnabled, rosenpassPermissive bo
 				"  Last WireGuard handshake: %s\n"+
 				"  Transfer status (received/sent) %s/%s\n"+
 				"  Quantum resistance: %s\n"+
+				"  Post-quantum protected: %t\n"+
 				"  Networks: %s\n"+
 				"  Latency: %s\n",
 			domain.Domain(peerState.FQDN).SafeString(),
@@ -906,6 +910,7 @@ func parsePeers(peers PeersStateOutput, rosenpassEnabled, rosenpassPermissive bo
 			toIEC(peerState.TransferReceived),
 			toIEC(peerState.TransferSent),
 			rosenpassEnabledStatus,
+			peerState.RosenpassProtected,
 			networks,
 			peerState.Latency.String(),
 		)

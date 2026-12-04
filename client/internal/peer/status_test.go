@@ -573,3 +573,24 @@ func TestActiveRoutePeers(t *testing.T) {
 	assert.False(t, ok)
 	assert.Equal(t, "peerB", active[netB])
 }
+
+func TestRosenpassProtectedValidatorReflectedInSnapshots(t *testing.T) {
+	key := "abc"
+	status := NewRecorder("https://mgm")
+	require.NoError(t, status.AddPeer(key, "abc.netbird", "100.108.254.1", ""))
+
+	protected := false
+	status.SetRosenpassProtectedValidator(func(peerKey string) bool {
+		return peerKey == key && protected
+	})
+
+	states := status.GetPeerStates()
+	require.Len(t, states, 1)
+	assert.False(t, states[0].RosenpassProtected)
+
+	protected = true
+	states = status.GetPeerStates()
+	require.Len(t, states, 1)
+	assert.True(t, states[0].RosenpassProtected)
+	assert.True(t, status.GetFullStatus().Peers[0].RosenpassProtected)
+}
