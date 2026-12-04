@@ -23,6 +23,7 @@ import (
 
 	"github.com/netbirdio/netbird/client/iface/wgaddr"
 	"github.com/netbirdio/netbird/client/iface/wgbackend"
+	nbssh "github.com/netbirdio/netbird/client/ssh"
 	"github.com/netbirdio/netbird/client/ssh/detection"
 	"github.com/netbirdio/netbird/shared/auth"
 	"github.com/netbirdio/netbird/shared/auth/jwt"
@@ -1048,11 +1049,13 @@ func (s *Server) createSSHServer(addr net.Addr) (*ssh.Server, error) {
 // trackPreAuthConn stores the connection being authenticated in its context, which gives
 // passwordHandler the user name of the auth request it is handling.
 func trackPreAuthConn(ctx ssh.Context) *cryptossh.ServerConfig {
-	return &cryptossh.ServerConfig{
+	config := &cryptossh.ServerConfig{
 		PreAuthConnCallback: func(conn cryptossh.ServerPreAuthConn) {
 			ctx.SetValue(preAuthConnKey{}, conn)
 		},
 	}
+	nbssh.ApplySecureServerConfig(config)
+	return config
 }
 
 func (s *Server) storeRemoteForwardListener(key forwardKey, ln net.Listener) {
