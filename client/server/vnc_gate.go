@@ -5,7 +5,6 @@ import (
 
 	"github.com/netbirdio/netbird/client/internal/ipcauth"
 	"github.com/netbirdio/netbird/client/internal/profilemanager"
-	"github.com/netbirdio/netbird/client/mdm"
 )
 
 // The VNC half of the privilege gate described in ssh_gate.go. The daemon runs
@@ -52,29 +51,6 @@ func enabledRemoteAccessServer(cfg *profilemanager.Config) (string, bool) {
 	case sshServerEnabled(cfg):
 		return "SSH", true
 	case vncServerEnabled(cfg):
-		return "VNC", true
-	default:
-		return "", false
-	}
-}
-
-// enabledRemoteAccessServerWithPolicy applies runtime MDM overrides, which are
-// not written to the profile file used by the privilege gate. An override wins
-// over the profile flag for its own server only.
-func enabledRemoteAccessServerWithPolicy(cfg *profilemanager.Config, policy *mdm.Policy) (string, bool) {
-	sshOn, vncOn := sshServerEnabled(cfg), vncServerEnabled(cfg)
-	if policy != nil {
-		if enabled, ok := policy.GetBool(mdm.KeyAllowServerSSH); ok {
-			sshOn = enabled
-		}
-		if enabled, ok := policy.GetBool(mdm.KeyAllowServerVNC); ok {
-			vncOn = enabled
-		}
-	}
-	switch {
-	case sshOn:
-		return "SSH", true
-	case vncOn:
 		return "VNC", true
 	default:
 		return "", false
