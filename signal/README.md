@@ -18,6 +18,8 @@ Flags:
       --letsencrypt-domain string   a domain to issue Let's Encrypt certificate for. Enables TLS using Let's Encrypt. Will fetch and renew certificate, and run the server with TLS
       --letsencrypt-listen-address string   address of the separate Let's Encrypt challenge listener, used when --port is not 443. Set it empty when public port 443 is forwarded to --port, which answers the challenges itself (default ":443")
       --port int                    Server port to listen on (e.g. 10000) (default 10000)
+      --min-tls-version string      minimum TLS version for direct TLS listeners, 1.2 or 1.3 (default "1.3")
+      --tls-profile string          TLS key exchange profile, modern or strict (default "modern")
       --ssl-dir string              server ssl directory location. *Required only for Let's Encrypt certificates. (default "/var/lib/netbird/")
       --cert-file string            Location of your SSL certificate. Can be used when you have an existing certificate and don't want a new certificate be generated automatically. If letsencrypt-domain is specified this property has no effect
       --cert-key string             Location of your SSL certificate private key. Can be used when you have an existing certificate and don't want a new certificate be generated automatically. If letsencrypt-domain is specified this property has no effect
@@ -26,6 +28,13 @@ Global Flags:
       --log-file string    sets NetBirdy log path. If console is specified the the log will be output to stdout (default "/var/log/netbird/signal.log")
       --log-level string    (default "info")
 ```
+
+When TLS is enabled directly on the service, TLS 1.3 is the default minimum.
+`NB_MIN_TLS_VERSION` and `NB_TLS_PROFILE` provide the same settings through
+the environment, following Signal's generic `NB_` flag mapping. The strict profile accepts only
+SecP384r1MLKEM1024. When Signal sits behind the nginx reverse proxy from the
+compose template, the reverse proxy terminates TLS and these service settings
+are not used.
 
 ## Running the Signal service (Docker)
 

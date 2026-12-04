@@ -20,6 +20,12 @@ The server reads `management.json`. A template is available at
 data directory, listening addresses, identity provider configuration, signal
 and relay endpoints, and TLS settings.
 
+Direct TLS listeners use TLS 1.3 by default. Set `--min-tls-version`,
+`NB_MANAGEMENT_MIN_TLS_VERSION`, `--tls-profile`, or
+`NB_MANAGEMENT_TLS_PROFILE` to change the policy. The strict profile accepts
+only SecP384r1MLKEM1024. In the compose deployment nginx terminates TLS, so
+the reverse proxy controls the public TLS policy.
+
 ## Container
 
 The release image is `ghcr.io/quad4-software/netbirdy-management`, but most

@@ -36,6 +36,8 @@ services:
     volumes:
       - $LETSENCRYPT_VOLUMENAME:/etc/letsencrypt/
 
+  # The public TLS policy is terminated by the dashboard nginx reverse proxy.
+  # Signal receives plain HTTP inside the compose network in this default setup.
   # Signal
   signal:
     <<: *default
