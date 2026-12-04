@@ -101,15 +101,13 @@ func (c Config) Validate() error {
 		}
 	}
 
-	minVersion := uint16(0)
+	minVersion := uint16(tls.VersionTLS13)
 	if c.MinTLSVersion != "" {
 		parsed, err := tlspolicy.ParseMinVersion(c.MinTLSVersion)
 		if err != nil {
 			return fmt.Errorf("invalid --min-tls-version: %w", err)
 		}
 		minVersion = parsed
-	} else {
-		minVersion = tls.VersionTLS13
 	}
 	profile, err := tlspolicy.ParseProfile(c.TLSProfile)
 	if err != nil {
