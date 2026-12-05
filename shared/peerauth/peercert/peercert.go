@@ -61,13 +61,20 @@ type Provider struct {
 }
 
 // Update stores the token and key the provider certifies. The certificate is
-// rebuilt lazily on the next request when the token changed.
+// rebuilt lazily on the next request when the token changed. A key that does
+// not match the key the token binds is rejected here rather than stored: the
+// mismatch means the pair is desynchronized, and keeping it would either
+// produce certificates every server refuses or none at all, so the caller
+// learns about it instead of the failure surfacing mid-handshake.
 func (p *Provider) Update(authKey ed25519.PrivateKey, token []byte) error {
 	if len(authKey) != ed25519.PrivateKeySize {
 		return fmt.Errorf("auth key size %d", len(authKey))
 	}
 	if len(token) == 0 {
 		return fmt.Errorf("empty peer auth token")
+	}
+	if err := validatePair(authKey, token); err != nil {
+		return err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -77,6 +84,20 @@ func (p *Provider) Update(authKey ed25519.PrivateKey, token []byte) error {
 	p.authKey = authKey
 	p.token = append([]byte(nil), token...)
 	p.cert = nil
+	return nil
+}
+
+// validatePair confirms the key is the one the token binds, so a certificate
+// built from the pair can pass verification.
+func validatePair(authKey ed25519.PrivateKey, token []byte) error {
+	parsed, err := peerauth.ParseTokenPayload(token)
+	if err != nil {
+		return fmt.Errorf("parse peer auth token: %w", err)
+	}
+	pub := authKey.Public().(ed25519.PublicKey)
+	if !bytes.Equal(pub, parsed.AuthPub) {
+		return errors.New("auth key does not match the key the token binds")
+	}
 	return nil
 }
 

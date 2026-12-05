@@ -231,9 +231,13 @@ func TestProviderRejectsMismatchedKey(t *testing.T) {
 	_, otherKey, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	p := &Provider{}
-	require.NoError(t, p.Update(otherKey, f.token))
-	_, err = p.GetClientCertificate(nil)
-	require.Error(t, err, "the key must match the key the token binds")
+	require.Error(t, p.Update(otherKey, f.token), "the key must match the key the token binds")
+
+	// A rejected update stores nothing, so the provider still presents no
+	// certificate, exactly like a legacy agent.
+	cert, err := p.GetClientCertificate(nil)
+	require.NoError(t, err)
+	require.Empty(t, cert.Certificate)
 }
 
 func TestProviderConcurrentUse(t *testing.T) {
