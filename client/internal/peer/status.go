@@ -286,7 +286,7 @@ type Status struct {
 	rosenpassEnabled            bool
 	rosenpassPermissive         bool
 	rosenpassProtectedValidator func(string) bool
-	pqBuiltinProtectedValidator   func(string) bool
+	pqBuiltinProtectedValidator func(string) bool
 	// sessionExpiresAt is the absolute UTC instant at which the peer's SSO
 	// session expires. Zero when the peer is not SSO-tracked or login
 	// expiration is disabled. Populated from management LoginResponse /
@@ -1726,7 +1726,7 @@ func (fs FullStatus) ToProto() *proto.FullStatus {
 			BytesTx:                    peerState.BytesTx,
 			RosenpassEnabled:           peerState.RosenpassEnabled,
 			RosenpassProtected:         peerState.RosenpassProtected,
-			PqProtection:              peerState.PQProtection,
+			PqProtection:               peerState.PQProtection,
 			Networks:                   networks,
 			Latency:                    durationpb.New(peerState.Latency),
 			SshHostKey:                 peerState.SSHHostKey,
