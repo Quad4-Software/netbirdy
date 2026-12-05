@@ -87,6 +87,7 @@ func TestSetConfig_AllFieldsSaved(t *testing.T) {
 	sshJWTCacheTTL := int32(300)
 	enableLocalMetrics := true
 	localMetricsAddress := "127.0.0.1:9292"
+	pqPSKMode := "require"
 
 	req := &proto.SetConfigRequest{
 		ProfileName:          profName,
@@ -95,6 +96,7 @@ func TestSetConfig_AllFieldsSaved(t *testing.T) {
 		AdminURL:             "https://new-admin.netbird.io",
 		RosenpassEnabled:     &rosenpassEnabled,
 		RosenpassPermissive:  &rosenpassPermissive,
+		PqPskMode:            &pqPSKMode,
 		ServerSSHAllowed:     &serverSSHAllowed,
 		RemoteJobsAllowed:    &remoteJobsAllowed,
 		ServerVNCAllowed:     &serverVNCAllowed,
@@ -182,6 +184,7 @@ func TestSetConfig_AllFieldsSaved(t *testing.T) {
 	require.Equal(t, int(sshJWTCacheTTL), *cfg.SSHJWTCacheTTL)
 	require.Equal(t, enableLocalMetrics, cfg.LocalMetricsEnabled)
 	require.Equal(t, localMetricsAddress, cfg.LocalMetricsAddress)
+	require.Equal(t, pqPSKMode, cfg.PQPSKMode)
 
 	verifyAllFieldsCovered(t, req)
 }
@@ -240,6 +243,7 @@ func verifyAllFieldsCovered(t *testing.T, req *proto.SetConfigRequest) {
 		"SshJWTCacheTTL":                true,
 		"EnableLocalMetrics":            true,
 		"LocalMetricsAddress":           true,
+		"PqPskMode":                     true,
 	}
 
 	val := reflect.ValueOf(req).Elem()
@@ -273,6 +277,7 @@ func TestCLIFlags_MappedToSetConfig(t *testing.T) {
 		"management-url":                    "ManagementUrl",
 		"enable-rosenpass":                  "RosenpassEnabled",
 		"rosenpass-permissive":              "RosenpassPermissive",
+		"pq-psk":                            "PqPskMode",
 		"allow-server-ssh":                  "ServerSSHAllowed",
 		"allow-remote-jobs":                 "RemoteJobsAllowed",
 		"allow-server-vnc":                  "ServerVNCAllowed",

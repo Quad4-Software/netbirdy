@@ -269,6 +269,10 @@ message LoginRequest {
   // force_relay skips direct connections and always uses a relay. Absent
   // leaves the stored value unchanged.
   optional bool force_relay = 46;
+
+  // pq_psk_mode selects the built-in post-quantum preshared key exchange:
+  // auto, off, or require. Absent leaves the stored value unchanged.
+  optional string pq_psk_mode = 47;
 }
 
 message LoginResponse {
@@ -875,6 +879,10 @@ message SetConfigRequest {
   // force_relay skips direct connections and always uses a relay. Absent
   // leaves the stored value unchanged.
   optional bool force_relay = 41;
+  // pq_psk_mode selects the built-in post-quantum preshared key exchange:
+  // auto, off, or require. Absent leaves the stored value unchanged.
+  optional string pq_psk_mode = 42;
+
 }
 
 message SetConfigResponse{}

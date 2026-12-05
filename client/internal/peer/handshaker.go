@@ -92,6 +92,10 @@ type Handshaker struct {
 	remoteOffersCh chan OfferAnswer
 	// remoteAnswerCh is a channel used to wait for remote credentials answer (confirmation of our offer) to proceed with the connection
 	remoteAnswerCh chan OfferAnswer
+
+	// pq orchestrates the built-in post-quantum preshared key exchange; nil
+	// when the exchange is disabled or Rosenpass owns the key for this peer.
+	pq *pqSession
 }
 
 func NewHandshaker(log *log.Entry, config ConnConfig, signaler *Signaler, ice *WorkerICE, relay *WorkerRelay, metricsStages *MetricsStages) *Handshaker {
@@ -113,6 +117,12 @@ func NewHandshaker(log *log.Entry, config ConnConfig, signaler *Signaler, ice *W
 	// assume remote supports ICE until we learn otherwise from received offers
 	h.remoteICESupported.Store(ice != nil)
 	return h
+}
+
+// SetPQSession attaches the post-quantum exchange orchestration. It must be
+// called before Listen starts.
+func (h *Handshaker) SetPQSession(s *pqSession) {
+	h.pq = s
 }
 
 func (h *Handshaker) RemoteICESupported() bool {
@@ -140,6 +150,11 @@ func (h *Handshaker) Listen(ctx context.Context) {
 
 			h.updateRemoteICEState(&remoteOfferAnswer)
 
+			var answerMaterial *PQPSKMaterial
+			if h.pq != nil {
+				answerMaterial = h.pq.onRemoteOffer(&remoteOfferAnswer)
+			}
+
 			if h.relayListener != nil {
 				h.relayListener.Notify(&remoteOfferAnswer)
 			}
@@ -148,7 +163,7 @@ func (h *Handshaker) Listen(ctx context.Context) {
 				h.iceListener(&remoteOfferAnswer)
 			}
 
-			if err := h.sendAnswer(); err != nil {
+			if err := h.sendAnswer(answerMaterial); err != nil {
 				h.log.Errorf("failed to send remote offer confirmation: %s", err)
 				continue
 			}
@@ -158,6 +173,10 @@ func (h *Handshaker) Listen(ctx context.Context) {
 			// Record signaling received for reconnection attempts
 			if h.metricsStages != nil {
 				h.metricsStages.RecordSignalingReceived()
+			}
+
+			if h.pq != nil {
+				h.pq.onRemoteAnswer(&remoteOfferAnswer)
 			}
 
 			h.updateRemoteICEState(&remoteOfferAnswer)
@@ -224,13 +243,17 @@ func (h *Handshaker) sendOffer() error {
 	}
 
 	offer := h.buildOfferAnswer()
+	if h.pq != nil {
+		offer.PQPSK = h.pq.outgoingOfferMaterial(sessionIDString(offer.SessionID))
+	}
 	h.log.Debugf("sending offer with serial: %s, relay server: %s, relay IP: %s", offer.SessionIDString(), offer.RelaySrvAddress, offer.RelaySrvIP)
 
 	return h.signaler.SignalOffer(offer, h.config.Key)
 }
 
-func (h *Handshaker) sendAnswer() error {
+func (h *Handshaker) sendAnswer(pqAnswer *PQPSKMaterial) error {
 	answer := h.buildOfferAnswer()
+	answer.PQPSK = pqAnswer
 	h.log.Debugf("sending answer with serial: %s, relay server: %s, relay IP: %s", answer.SessionIDString(), answer.RelaySrvAddress, answer.RelaySrvIP)
 
 	return h.signaler.SignalAnswer(answer, h.config.Key)

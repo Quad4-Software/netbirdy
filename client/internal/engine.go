@@ -147,6 +147,10 @@ type EngineConfig struct {
 	RosenpassEnabled    bool
 	RosenpassPermissive bool
 
+	// PQPSKMode selects the built-in post-quantum preshared key exchange:
+	// auto, off, or require. Empty means auto.
+	PQPSKMode string
+
 	ServerSSHAllowed              bool
 	RemoteJobsAllowed             bool
 	ServerVNCAllowed              bool
@@ -2124,6 +2128,7 @@ func (e *Engine) createPeerConn(pubKey string, allowedIPs []netip.Prefix, agentV
 		ICEConfig:  e.createICEConfig(),
 		NetMgr:     e.netMgr,
 		ForceRelay: e.config.ForceRelay,
+		PQPSKMode:  peer.PQPSKMode(e.config.PQPSKMode),
 	}
 
 	serviceDependencies := peer.ServiceDependencies{

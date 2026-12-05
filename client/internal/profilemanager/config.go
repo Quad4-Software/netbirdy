@@ -82,6 +82,7 @@ type ConfigInput struct {
 	CustomDNSAddress              []byte
 	RosenpassEnabled              *bool
 	RosenpassPermissive           *bool
+	PQPSKMode                     *string
 	InterfaceName                 *string
 	WireguardPort                 *int
 	NetworkMonitor                *bool
@@ -133,6 +134,7 @@ type Config struct {
 	DisableIPv6Discovery          bool
 	RosenpassEnabled              bool
 	RosenpassPermissive           bool
+	PQPSKMode                     string
 	ServerSSHAllowed              *bool
 	RemoteJobsAllowed             *bool
 	ServerVNCAllowed              *bool
@@ -634,6 +636,17 @@ func (config *Config) apply(input ConfigInput) (updated bool, err error) {
 		log.Infof("switching Rosenpass to %t", *input.RosenpassEnabled)
 		config.RosenpassEnabled = *input.RosenpassEnabled
 		updated = true
+	}
+
+	if input.PQPSKMode != nil && *input.PQPSKMode != config.PQPSKMode {
+		switch *input.PQPSKMode {
+		case "", "auto", "off", "require":
+			log.Infof("switching post-quantum preshared key mode to %q", *input.PQPSKMode)
+			config.PQPSKMode = *input.PQPSKMode
+			updated = true
+		default:
+			log.Errorf("refusing unknown post-quantum preshared key mode %q, keeping %q", *input.PQPSKMode, config.PQPSKMode)
+		}
 	}
 
 	if input.RosenpassPermissive != nil && *input.RosenpassPermissive != config.RosenpassPermissive {

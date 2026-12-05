@@ -510,6 +510,9 @@ func setupSetConfigReq(customDNSAddressConverted []byte, cmd *cobra.Command, pro
 	if cmd.Flag(rosenpassPermissiveFlag).Changed {
 		req.RosenpassPermissive = &rosenpassPermissive
 	}
+	if !setPQPSKModeField(cmd, func(mode string) { req.PqPskMode = &mode }) {
+		return nil
+	}
 	setSSHSetConfigFields(&req, cmd)
 	setBoolPtrIfChanged(cmd, remoteJobsAllowedFlag, &req.RemoteJobsAllowed, remoteJobsAllowed)
 	setVNCSetConfigFields(&req, cmd)
@@ -605,6 +608,9 @@ func setupConfig(customDNSAddressConverted []byte, cmd *cobra.Command, configFil
 
 	if cmd.Flag(rosenpassPermissiveFlag).Changed {
 		ic.RosenpassPermissive = &rosenpassPermissive
+	}
+	if !setPQPSKModeField(cmd, func(mode string) { ic.PQPSKMode = &mode }) {
+		return nil, fmt.Errorf("invalid configuration")
 	}
 
 	if cmd.Flag(serverSSHAllowedFlag).Changed {
@@ -752,6 +758,22 @@ func setSSHLoginFields(req *proto.LoginRequest, cmd *cobra.Command) {
 }
 
 // setVNCLoginFields is setSSHLoginFields for the VNC server flags.
+// setPQPSKModeField carries the post-quantum exchange mode into a request
+// when the flag was explicitly set, validating it first. Returns false when
+// the value is invalid; the caller must abort rather than connect with a
+// mode the user did not ask for.
+func setPQPSKModeField(cmd *cobra.Command, assign func(mode string)) bool {
+	if !cmd.Flag(pqPSKModeFlag).Changed {
+		return true
+	}
+	if err := validatePQPSKMode(pqPSKMode); err != nil {
+		log.Errorf("%v", err)
+		return false
+	}
+	assign(pqPSKMode)
+	return true
+}
+
 func setVNCLoginFields(req *proto.LoginRequest, cmd *cobra.Command) {
 	if cmd.Flag(serverVNCAllowedFlag).Changed {
 		req.ServerVNCAllowed = &serverVNCAllowed
@@ -785,6 +807,10 @@ func setupLoginRequest(providedSetupKey string, customDNSAddressConverted []byte
 
 	if cmd.Flag(rosenpassPermissiveFlag).Changed {
 		loginRequest.RosenpassPermissive = &rosenpassPermissive
+	}
+
+	if !setPQPSKModeField(cmd, func(mode string) { loginRequest.PqPskMode = &mode }) {
+		return nil, fmt.Errorf("invalid configuration")
 	}
 
 	setSSHLoginFields(&loginRequest, cmd)

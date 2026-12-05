@@ -101,6 +101,10 @@ type ConnConfig struct {
 
 	// ForceRelay skips the direct connection attempt and always uses a relay.
 	ForceRelay bool
+
+	// PQPSKMode selects when the built-in post-quantum preshared key exchange
+	// protects this connection. Empty means auto.
+	PQPSKMode PQPSKMode
 }
 
 type Conn struct {
@@ -142,6 +146,7 @@ type Conn struct {
 	wgProxyRelay   wgproxy.Proxy
 	relayedConnRef *relayClient.Conn
 	handshaker     *Handshaker
+	pq             *pqSession
 
 	guard *guard.Guard
 	wg    sync.WaitGroup
@@ -271,6 +276,10 @@ func (conn *Conn) open(engineCtx context.Context, firstPacket []byte) error {
 	}
 
 	conn.handshaker = NewHandshaker(conn.Log, conn.config, conn.signaler, conn.workerICE, conn.workerRelay, conn.metricsStages)
+	conn.pq = conn.newPQSession()
+	if conn.pq != nil {
+		conn.handshaker.SetPQSession(conn.pq)
+	}
 
 	conn.handshaker.AddRelayListener(conn.workerRelay.OnNewOffer)
 	if !conn.config.ForceRelay {
@@ -486,7 +495,10 @@ func (conn *Conn) onICEConnectionIsReady(priority conntype.ConnPriority, iceConn
 	updateTime := time.Now()
 	conn.enableWgWatcherIfNeeded(updateTime)
 
-	presharedKey := conn.presharedKey(iceConnInfo.RosenpassPubKey)
+	presharedKey, ok := conn.endpointPresharedKey(iceConnInfo.RosenpassPubKey)
+	if !ok {
+		return
+	}
 	if err = conn.endpointUpdater.ConfigureWGEndpoint(ep, presharedKey); err != nil {
 		conn.handleConfigurationFailure(err, wgProxy)
 		return
@@ -535,7 +547,10 @@ func (conn *Conn) onICEStateDisconnected(sessionChanged bool) {
 		conn.wgProxyRelay.Work()
 
 		conn.enableWgWatcherIfNeeded(time.Now())
-		presharedKey := conn.presharedKey(conn.rosenpassRemoteKey)
+		presharedKey, ok := conn.endpointPresharedKey(conn.rosenpassRemoteKey)
+		if !ok {
+			return
+		}
 		if err := conn.endpointUpdater.SwitchWGEndpoint(conn.wgProxyRelay.EndpointAddr(), presharedKey); err != nil {
 			conn.Log.Errorf("failed to switch to relay conn: %v", err)
 		}
@@ -615,7 +630,11 @@ func (conn *Conn) onRelayConnectionIsReady(rci RelayConnInfo) {
 	}
 	updateTime := time.Now()
 	conn.enableWgWatcherIfNeeded(updateTime)
-	if err := conn.endpointUpdater.ConfigureWGEndpoint(wgProxy.EndpointAddr(), conn.presharedKey(rci.rosenpassPubKey)); err != nil {
+	presharedKey, ok := conn.endpointPresharedKey(rci.rosenpassPubKey)
+	if !ok {
+		return
+	}
+	if err := conn.endpointUpdater.ConfigureWGEndpoint(wgProxy.EndpointAddr(), presharedKey); err != nil {
 		if err := wgProxy.CloseConn(); err != nil {
 			conn.Log.Warnf("Failed to close relay connection: %v", err)
 		}
@@ -833,16 +852,26 @@ func (conn *Conn) onWGDisconnected(watcherCtx context.Context) {
 // rosenpass state, so the next connection configuration programs the
 // rendezvous key and the tunnel can bootstrap again. Callers must hold mu.
 func (conn *Conn) escalateWGTimeoutLocked() {
-	if conn.config.RosenpassConfig.PubKey == nil {
+	pqIncomplete := conn.pq != nil && conn.pq.key() == nil
+	if conn.config.RosenpassConfig.PubKey == nil && !pqIncomplete {
 		return
 	}
 
 	conn.wgTimeouts++
-	if conn.wgTimeouts < wgTimeoutEscalationThreshold || conn.onDisconnected == nil {
+	if conn.wgTimeouts < wgTimeoutEscalationThreshold {
 		return
 	}
 	conn.wgTimeouts = 0
 
+	if pqIncomplete {
+		conn.Log.Warnf("%d consecutive WireGuard handshake timeouts without a completed post-quantum exchange, retrying the exchange", wgTimeoutEscalationThreshold)
+		conn.retryPQExchange()
+		return
+	}
+
+	if conn.onDisconnected == nil {
+		return
+	}
 	conn.Log.Warnf("%d consecutive WireGuard handshake timeouts, resetting rosenpass state for peer", wgTimeoutEscalationThreshold)
 	conn.onDisconnected(conn.config.WgConfig.RemoteKey)
 }
@@ -1124,6 +1153,91 @@ func (conn *Conn) AllowedIP() netip.Addr {
 
 func (conn *Conn) AgentVersionString() string {
 	return conn.config.AgentVersion
+}
+
+// newPQSession builds the post-quantum exchange state for this connection,
+// or nil when it must not run: mode off, Rosenpass configured locally (it
+// owns the preshared key for the peer exactly as before, never both), or
+// keys that cannot be parsed, which cannot happen for keys the engine
+// accepts and is logged rather than fatal.
+func (conn *Conn) newPQSession() *pqSession {
+	mode := conn.config.PQPSKMode
+	if mode == "" {
+		mode = PQPSKModeAuto
+	}
+	if mode == PQPSKModeOff {
+		return nil
+	}
+	if conn.config.RosenpassConfig.PubKey != nil {
+		conn.Log.Debugf("rosenpass is enabled for this peer, the built-in post-quantum exchange does not run")
+		return nil
+	}
+	localKey, err := wgtypes.ParseKey(conn.config.LocalKey)
+	if err != nil {
+		conn.Log.Errorf("cannot parse the local key for the post-quantum exchange: %v", err)
+		return nil
+	}
+	remoteKey, err := wgtypes.ParseKey(conn.config.Key)
+	if err != nil {
+		conn.Log.Errorf("cannot parse the remote key for the post-quantum exchange: %v", err)
+		return nil
+	}
+	var classical []byte
+	if conn.config.WgConfig.PreSharedKey != nil {
+		classical = conn.config.WgConfig.PreSharedKey[:]
+	}
+	return newPQSession(conn.Log, mode, localKey[:], remoteKey[:], classical)
+}
+
+// pqGateKey consults the post-quantum exchange before a WireGuard endpoint
+// is configured. It returns ok=false when the endpoint must not be
+// configured at all: required mode without a completed exchange, or a peer
+// that advertised support but has not finished, because configuring a
+// classical key then would be the downgrade the design forbids. When the
+// exchange does not apply it returns ok=true with a nil key and the caller
+// falls through to the classical and rosenpass handling.
+func (conn *Conn) pqGateKey(remoteRosenpassKey []byte) (*wgtypes.Key, bool) {
+	if conn.pq == nil {
+		return nil, true
+	}
+	if remoteRosenpassKey != nil {
+		// Rosenpass negotiated with this peer owns the preshared key.
+		return nil, true
+	}
+	return conn.pq.endpointGate()
+}
+
+// endpointPresharedKey resolves the preshared key to program for a new
+// endpoint, giving the built-in post-quantum exchange precedence over the
+// classical configuration whenever Rosenpass has not been negotiated with
+// the peer. ok is false when the endpoint must not be configured at all;
+// the exchange is retried instead.
+func (conn *Conn) endpointPresharedKey(remoteRosenpassKey []byte) (*wgtypes.Key, bool) {
+	pqKey, ok := conn.pqGateKey(remoteRosenpassKey)
+	if !ok {
+		conn.retryPQExchange()
+		return nil, false
+	}
+	if pqKey != nil {
+		return pqKey, true
+	}
+	return conn.presharedKey(remoteRosenpassKey), true
+}
+
+// retryPQExchange restarts the post-quantum exchange with fresh key material
+// and re-offers. The pacing comes from the transport retry and handshake
+// timeout machinery that reaches this point, so a peer that never completes
+// cannot cause a busy loop.
+func (conn *Conn) retryPQExchange() {
+	if conn.pq == nil {
+		return
+	}
+	conn.pq.restart()
+	go func() {
+		if err := conn.handshaker.SendOffer(); err != nil {
+			conn.Log.Debugf("failed to re-offer for the post-quantum exchange retry: %v", err)
+		}
+	}()
 }
 
 func (conn *Conn) presharedKey(remoteRosenpassKey []byte) *wgtypes.Key {

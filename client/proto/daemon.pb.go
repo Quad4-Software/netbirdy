@@ -355,7 +355,10 @@ type LoginRequest struct {
 	DisableVNCApproval *bool `protobuf:"varint,45,opt,name=disableVNCApproval,proto3,oneof" json:"disableVNCApproval,omitempty"`
 	// force_relay skips direct connections and always uses a relay. Absent
 	// leaves the stored value unchanged.
-	ForceRelay    *bool `protobuf:"varint,46,opt,name=force_relay,json=forceRelay,proto3,oneof" json:"force_relay,omitempty"`
+	ForceRelay *bool `protobuf:"varint,46,opt,name=force_relay,json=forceRelay,proto3,oneof" json:"force_relay,omitempty"`
+	// pq_psk_mode selects the built-in post-quantum preshared key exchange:
+	// auto, off, or require. Absent leaves the stored value unchanged.
+	PqPskMode     *string `protobuf:"bytes,47,opt,name=pq_psk_mode,json=pqPskMode,proto3,oneof" json:"pq_psk_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -711,6 +714,13 @@ func (x *LoginRequest) GetForceRelay() bool {
 		return *x.ForceRelay
 	}
 	return false
+}
+
+func (x *LoginRequest) GetPqPskMode() string {
+	if x != nil && x.PqPskMode != nil {
+		return *x.PqPskMode
+	}
+	return ""
 }
 
 type LoginResponse struct {
@@ -4719,7 +4729,10 @@ type SetConfigRequest struct {
 	DisableVNCApproval *bool `protobuf:"varint,40,opt,name=disableVNCApproval,proto3,oneof" json:"disableVNCApproval,omitempty"`
 	// force_relay skips direct connections and always uses a relay. Absent
 	// leaves the stored value unchanged.
-	ForceRelay    *bool `protobuf:"varint,41,opt,name=force_relay,json=forceRelay,proto3,oneof" json:"force_relay,omitempty"`
+	ForceRelay *bool `protobuf:"varint,41,opt,name=force_relay,json=forceRelay,proto3,oneof" json:"force_relay,omitempty"`
+	// pq_psk_mode selects the built-in post-quantum preshared key exchange:
+	// auto, off, or require. Absent leaves the stored value unchanged.
+	PqPskMode     *string `protobuf:"bytes,42,opt,name=pq_psk_mode,json=pqPskMode,proto3,oneof" json:"pq_psk_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5039,6 +5052,13 @@ func (x *SetConfigRequest) GetForceRelay() bool {
 		return *x.ForceRelay
 	}
 	return false
+}
+
+func (x *SetConfigRequest) GetPqPskMode() string {
+	if x != nil && x.PqPskMode != nil {
+		return *x.PqPskMode
+	}
+	return ""
 }
 
 type SetConfigResponse struct {
@@ -7796,7 +7816,7 @@ var File_daemon_proto protoreflect.FileDescriptor
 const file_daemon_proto_rawDesc = "" +
 	"\n" +
 	"\fdaemon.proto\x12\x06daemon\x1a google/protobuf/descriptor.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/duration.proto\"\x0e\n" +
-	"\fEmptyRequest\"\xa3\x16\n" +
+	"\fEmptyRequest\"\xd8\x16\n" +
 	"\fLoginRequest\x12\x1a\n" +
 	"\bsetupKey\x18\x01 \x01(\tR\bsetupKey\x12&\n" +
 	"\fpreSharedKey\x18\x02 \x01(\tB\x02\x18\x01R\fpreSharedKey\x12$\n" +
@@ -7848,7 +7868,8 @@ const file_daemon_proto_rawDesc = "" +
 	"\x10serverVNCAllowed\x18, \x01(\bH\x1fR\x10serverVNCAllowed\x88\x01\x01\x123\n" +
 	"\x12disableVNCApproval\x18- \x01(\bH R\x12disableVNCApproval\x88\x01\x01\x12$\n" +
 	"\vforce_relay\x18. \x01(\bH!R\n" +
-	"forceRelay\x88\x01\x01B\x13\n" +
+	"forceRelay\x88\x01\x01\x12#\n" +
+	"\vpq_psk_mode\x18/ \x01(\tH\"R\tpqPskMode\x88\x01\x01B\x13\n" +
 	"\x11_rosenpassEnabledB\x10\n" +
 	"\x0e_interfaceNameB\x10\n" +
 	"\x0e_wireguardPortB\x17\n" +
@@ -7882,7 +7903,8 @@ const file_daemon_proto_rawDesc = "" +
 	"\x12_remoteJobsAllowedB\x13\n" +
 	"\x11_serverVNCAllowedB\x15\n" +
 	"\x13_disableVNCApprovalB\x0e\n" +
-	"\f_force_relay\"\xb5\x01\n" +
+	"\f_force_relayB\x0e\n" +
+	"\f_pq_psk_mode\"\xb5\x01\n" +
 	"\rLoginResponse\x12$\n" +
 	"\rneedsSSOLogin\x18\x01 \x01(\bR\rneedsSSOLogin\x12\x1a\n" +
 	"\buserCode\x18\x02 \x01(\tR\buserCode\x12(\n" +
@@ -8224,7 +8246,7 @@ const file_daemon_proto_rawDesc = "" +
 	"\f_profileNameB\v\n" +
 	"\t_username\"'\n" +
 	"\x15SwitchProfileResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xcc\x14\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x81\x15\n" +
 	"\x10SetConfigRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12 \n" +
 	"\vprofileName\x18\x02 \x01(\tR\vprofileName\x12$\n" +
@@ -8271,7 +8293,8 @@ const file_daemon_proto_rawDesc = "" +
 	"\x10serverVNCAllowed\x18' \x01(\bH\x1cR\x10serverVNCAllowed\x88\x01\x01\x123\n" +
 	"\x12disableVNCApproval\x18( \x01(\bH\x1dR\x12disableVNCApproval\x88\x01\x01\x12$\n" +
 	"\vforce_relay\x18) \x01(\bH\x1eR\n" +
-	"forceRelay\x88\x01\x01B\x13\n" +
+	"forceRelay\x88\x01\x01\x12#\n" +
+	"\vpq_psk_mode\x18* \x01(\tH\x1fR\tpqPskMode\x88\x01\x01B\x13\n" +
 	"\x11_rosenpassEnabledB\x10\n" +
 	"\x0e_interfaceNameB\x10\n" +
 	"\x0e_wireguardPortB\x17\n" +
@@ -8302,7 +8325,8 @@ const file_daemon_proto_rawDesc = "" +
 	"\x12_remoteJobsAllowedB\x13\n" +
 	"\x11_serverVNCAllowedB\x15\n" +
 	"\x13_disableVNCApprovalB\x0e\n" +
-	"\f_force_relay\"\x13\n" +
+	"\f_force_relayB\x0e\n" +
+	"\f_pq_psk_mode\"\x13\n" +
 	"\x11SetConfigResponse\"Q\n" +
 	"\x11AddProfileRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12 \n" +

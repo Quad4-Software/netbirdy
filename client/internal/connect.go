@@ -758,6 +758,7 @@ func createEngineConfig(key wgtypes.Key, config *profilemanager.Config, peerConf
 		CustomDNSAddress:              config.CustomDNSAddress,
 		RosenpassEnabled:              config.RosenpassEnabled,
 		RosenpassPermissive:           config.RosenpassPermissive,
+		PQPSKMode:                     config.PQPSKMode,
 		ServerSSHAllowed:              util.ReturnBoolWithDefaultTrue(config.ServerSSHAllowed),
 		RemoteJobsAllowed:             util.ReturnBoolWithDefaultFalse(config.RemoteJobsAllowed),
 		ServerVNCAllowed:              config.ServerVNCAllowed != nil && *config.ServerVNCAllowed,

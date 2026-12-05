@@ -61,6 +61,7 @@ type privilegedConfigChange struct {
 	blockInbound        *bool
 	enableLocalMetrics  *bool
 	localMetricsAddress *string
+	pqPSKMode           *string
 }
 
 func privilegedChangeFromSetConfig(msg *proto.SetConfigRequest) privilegedConfigChange {
@@ -75,6 +76,7 @@ func privilegedChangeFromSetConfig(msg *proto.SetConfigRequest) privilegedConfig
 		blockInbound:        msg.BlockInbound,
 		enableLocalMetrics:  msg.EnableLocalMetrics,
 		localMetricsAddress: msg.LocalMetricsAddress,
+		pqPSKMode:           msg.PqPskMode,
 	}
 }
 
@@ -90,6 +92,7 @@ func privilegedChangeFromLogin(msg *proto.LoginRequest) privilegedConfigChange {
 		blockInbound:        msg.BlockInbound,
 		enableLocalMetrics:  msg.EnableLocalMetrics,
 		localMetricsAddress: msg.LocalMetricsAddress,
+		pqPSKMode:           msg.PqPskMode,
 	}
 }
 
@@ -179,6 +182,12 @@ func requirePrivilegeForConfigChange(ctx context.Context, stored *profilemanager
 		return denyPrivileged(ctx,
 			"exposing the local metrics endpoint on a non-loopback address",
 			ipcauth.UpCommand("--enable-local-metrics --local-metrics-address "+addr))
+	}
+
+	if lowersPQPSKMode(stored, change.pqPSKMode) {
+		return denyPrivileged(ctx,
+			"lowering the post-quantum preshared key mode",
+			ipcauth.UpCommand("--pq-psk "+*change.pqPSKMode))
 	}
 
 	// Only guard the management binding while a remote-access server is enabled:
@@ -448,4 +457,33 @@ func sameManagementURL(stored *url.URL, requested string) bool {
 	}
 
 	return profilemanager.SameServiceURL(stored, parsed)
+}
+
+// pqPSKModeRank orders the modes by protection strength so a request can be
+// judged as a lowering or not. Unknown values rank as auto: they are rejected
+// before reaching the stored configuration, so they never reach this gate as
+// a stored value.
+func pqPSKModeRank(mode string) int {
+	switch mode {
+	case "require":
+		return 2
+	case "off":
+		return 0
+	default:
+		// auto and empty, an unset mode means auto
+		return 1
+	}
+}
+
+// lowersPQPSKMode reports whether the requested mode weakens the stored one.
+// Raising or restating the mode is never a privileged change.
+func lowersPQPSKMode(stored *profilemanager.Config, requested *string) bool {
+	if requested == nil {
+		return false
+	}
+	storedMode := ""
+	if stored != nil {
+		storedMode = stored.PQPSKMode
+	}
+	return pqPSKModeRank(*requested) < pqPSKModeRank(storedMode)
 }
