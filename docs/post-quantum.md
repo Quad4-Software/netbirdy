@@ -83,12 +83,21 @@ a later release once fleet telemetry shows built-in coverage.
 
 ## Implementation status
 
-The cryptographic core lives in `client/internal/pqpsk` with full unit and
-fuzz coverage, and the wire path is in place end to end: `PQPSKConfig` rides
-in the Signal body as an optional field old clients ignore, the handshaker
-message type carries it, and the engine parses it back out, so there is no
-flag day. The connection state machine that drives the exchange, the
-configuration plumbing (`--pq-psk`, MDM, daemon IPC), and the status
-reporting are tracked as remaining work. This document describes the agreed
-design; the deviations section will record anything the state machine forces
-when the integration lands.
+The exchange is wired end to end: the core lives in `client/internal/pqpsk`
+with unit and fuzz coverage, the material rides in the encrypted Signal body
+as an optional field old clients ignore, and the connection state machine in
+`client/internal/peer` drives offers, answers, glare resolution, retries,
+and the endpoint gate. `--pq-psk` and `NB_PQ_PSK_MODE` select the mode, the
+MDM key `pqPskMode` enforces it, and lowering it over the daemon IPC is a
+privileged operation.
+
+One deliberate deviation from the original design: when Rosenpass is enabled
+locally the built-in exchange does not run for any peer, even one without
+Rosenpass support. The mixed case is a misconfiguration Rosenpass strict
+mode already refuses and permissive mode already falls back from, and
+running both key-establishment systems on one connection invited exactly the
+inconsistency the design forbids. Rosenpass behavior is unchanged in every
+configuration.
+
+Still open: the per-peer method in `netbirdy status`, the desktop UI
+toggle, the MDM document templates, and the end-to-end tunnel test.

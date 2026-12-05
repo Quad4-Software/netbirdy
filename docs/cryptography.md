@@ -4,7 +4,7 @@ This inventory covers the primitives NetBirdy uses today and their post-quantum 
 
 | Area | Primitive in use | Post-quantum status |
 | --- | --- | --- |
-| Overlay transport | WireGuard NoiseIK with Curve25519, ChaCha20-Poly1305, BLAKE2s, and HKDF | Not post-quantum by itself. Rosenpass can add a post-quantum preshared key. |
+| Overlay transport | WireGuard NoiseIK with Curve25519, ChaCha20-Poly1305, BLAKE2s, and HKDF | Not post-quantum by itself. The built-in post-quantum exchange mixes an ML-KEM-1024 preshared key into the Noise handshake, hybrid by construction because the PSK combines with the X25519 output, and is on by default. Rosenpass can do the same for peers that use it. See docs/post-quantum.md. |
 | Rosenpass | ML-KEM-style post-quantum key exchange from `go-rosenpass`, feeding a WireGuard preshared key | Provides post-quantum protection for peers when both sides initialize it. The CLI marks the feature deprecated because upstream NetBird has deprecated Rosenpass support. |
 | Signal peer messages | NaCl box uses Curve25519, XSalsa20, and Poly1305 for encrypted signaling payloads | The end-to-end box is classical. In normal deployments the signal connection also uses TLS with hybrid key exchange. |
 | Peer authentication | Ed25519 keys and signatures for management, signal, relay, and peer proof flows | Classical signatures. No ML-DSA support yet. |
