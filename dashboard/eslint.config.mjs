@@ -20,6 +20,7 @@ const config = [
       "build/**",
       "next-env.d.ts",
       "playwright-report/**",
+      "storybook-static/**",
       "test-logs/**",
       "public/**",
     ],
