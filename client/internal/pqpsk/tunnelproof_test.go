@@ -27,7 +27,6 @@ type tunnelEnd struct {
 	tun *tuntest.ChannelTUN
 	dev *device.Device
 	ip  netip.Addr
-	pub wgtypes.Key
 }
 
 func uapiCfg(pairs ...string) string {
@@ -111,7 +110,7 @@ func newTunnelPair(t *testing.T, pskA, pskB string) (a, b tunnelEnd, pubA, pubB 
 			ip:  ip,
 		}
 		ends[i].dev = device.NewDevice(ends[i].tun.TUN(), conn.NewDefaultBind(), device.NewLogger(device.LogLevelError, fmt.Sprintf("dev%d: ", i)))
-		peerIP := netip.AddrFrom4([4]byte{1, 0, 0, byte((i^1) + 1)}).String()
+		peerIP := netip.AddrFrom4([4]byte{1, 0, 0, byte((i ^ 1) + 1)}).String()
 		if err := ends[i].dev.IpcSet(peerLine(keys[i], others[i], peerIP, ports[i], ports[i^1], psks[i])); err != nil {
 			t.Fatalf("configure device %d: %v", i, err)
 		}
