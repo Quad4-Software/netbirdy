@@ -75,6 +75,11 @@ message Body {
   // fallback dial target when DNS resolution of relayServerAddress fails.
   // SNI/TLS verification still uses relayServerAddress.
   optional bytes relayServerIP = 11;
+
+  // pqPSKConfig carries one half of the built-in post-quantum preshared key
+  // exchange. In an offer it holds the encapsulation key, in an answer the
+  // ciphertext and the key confirmation tag. Old clients ignore it.
+  optional PQPSKConfig pqPSKConfig = 12;
 }
 
 // Mode indicates a connection mode
@@ -86,4 +91,14 @@ message RosenpassConfig {
   bytes rosenpassPubKey = 1;
   // rosenpassServerAddr is an IP:port of the rosenpass service
   string rosenpassServerAddr = 2;
+}
+
+// PQPSKConfig is one message of the ML-KEM-1024 exchange that produces the
+// post-quantum preshared key of the tunnel. The offerer fills version and
+// encapsulationKey; the answerer fills version, ciphertext, and binding.
+message PQPSKConfig {
+  uint32 version = 1;
+  bytes encapsulationKey = 2;
+  bytes ciphertext = 3;
+  bytes binding = 4;
 }
