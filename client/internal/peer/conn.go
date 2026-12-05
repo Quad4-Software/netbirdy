@@ -1273,6 +1273,12 @@ func (conn *Conn) retryPQExchange() {
 	if conn.pq == nil {
 		return
 	}
+	if conn.handshaker == nil {
+		// the endpoint gate can be consulted before open() wires the
+		// handshaker; there is nothing to re-offer through yet
+		conn.Log.Debugf("post-quantum exchange incomplete, waiting for the handshaker")
+		return
+	}
 	conn.pq.restart()
 	go func() {
 		if err := conn.handshaker.SendOffer(); err != nil {
