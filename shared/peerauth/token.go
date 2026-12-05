@@ -152,6 +152,17 @@ func VerifyToken(raw []byte, keys TokenKeys, now time.Time) (*Token, error) {
 	return t, nil
 }
 
+// ParseTokenPayload reads the token's content without checking the signature.
+// Callers that need authentication must use VerifyToken; this exists for the
+// token holder itself, which trusts its own token and needs its expiry and
+// bound keys.
+func ParseTokenPayload(raw []byte) (*Token, error) {
+	if len(raw) != tokenSize {
+		return nil, ErrMalformedToken
+	}
+	return parsePayload(raw[sizeAlgo+ed25519.SignatureSize:]), nil
+}
+
 func issue(t Token, sign func([]byte) []byte) ([]byte, error) {
 	if len(t.AuthPub) != ed25519.PublicKeySize {
 		return nil, fmt.Errorf("auth public key size %d", len(t.AuthPub))
