@@ -41,6 +41,16 @@ var (
 
 func TestMain(m *testing.M) {
 	_ = util.InitLog("debug", util.LogConsole)
+	// The system certificate pool is cached on first use, so the test CA
+	// that the mTLS servers use must be in place before any test runs.
+	dir, err := os.MkdirTemp("", "relay-test-ca")
+	if err == nil {
+		if caFile, caCert, caKey := issueTestCA2(dir); caCert != nil {
+			os.Setenv("SSL_CERT_FILE", caFile) //nolint:errcheck
+			testCACert = caCert
+			testCAKey = caKey
+		}
+	}
 	code := m.Run()
 	os.Exit(code)
 }
@@ -1109,9 +1119,11 @@ func writeTLSPair(t *testing.T, dir string, cert tls.Certificate, name string) (
 func TestClient_MTLSAndPeerAuthRequired(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	caCert, caKey := issueTestCA(t, dir)
-	serverCert := issueTestServerCert(t, caCert, caKey)
-	clientCert := issueTestClientCert(t, caCert, caKey, "agent")
+	if testCACert == nil {
+		t.Skip("test CA was not prepared in TestMain")
+	}
+	serverCert := issueTestServerCert(t, testCACert, testCAKey)
+	clientCert := issueTestClientCert(t, testCACert, testCAKey, "agent")
 	certFile, keyFile := writeTLSPair(t, dir, clientCert, "agent")
 
 	reloader, err := tlspolicy.NewClientCertificateReloader(certFile, keyFile)
@@ -1126,7 +1138,7 @@ func TestClient_MTLSAndPeerAuthRequired(t *testing.T) {
 	require.NoError(t, err)
 
 	pool := x509.NewCertPool()
-	pool.AddCert(caCert)
+	pool.AddCert(testCACert)
 	tlsCfg := &tls.Config{
 		Certificates: []tls.Certificate{serverCert},
 		ClientAuth:   tls.RequireAndVerifyClientCert,
@@ -1181,29 +1193,6 @@ func TestClient_MTLSAndPeerAuthRequired(t *testing.T) {
 	require.Error(t, bare.Connect(ctx), "without a client certificate the TLS handshake must fail")
 }
 
-func issueTestCA(t *testing.T, dir string) (*x509.Certificate, *ecdsa.PrivateKey) {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	require.NoError(t, err)
-	tmpl := &x509.Certificate{
-		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "test-ca"},
-		NotBefore:             time.Now().Add(-time.Hour),
-		NotAfter:              time.Now().Add(24 * time.Hour),
-		IsCA:                  true,
-		KeyUsage:              x509.KeyUsageCertSign,
-		BasicConstraintsValid: true,
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	require.NoError(t, err)
-	cert, err := x509.ParseCertificate(der)
-	require.NoError(t, err)
-	caFile := filepath.Join(dir, "ca.pem")
-	require.NoError(t, os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600))
-	os.Setenv("SSL_CERT_FILE", caFile) //nolint:errcheck
-	return cert, key
-}
-
 func issueTestServerCert(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey) tls.Certificate {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -1239,4 +1228,40 @@ func issueTestClientCert(t *testing.T, ca *x509.Certificate, caKey *ecdsa.Privat
 	leaf, err := x509.ParseCertificate(der)
 	require.NoError(t, err)
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}
+}
+
+// issueTestCA2 writes a test CA certificate into dir and returns its PEM
+// path plus the private key. Used by TestMain where no testing.T exists.
+var (
+	testCACert *x509.Certificate
+	testCAKey  *ecdsa.PrivateKey
+)
+
+func issueTestCA2(dir string) (string, *x509.Certificate, *ecdsa.PrivateKey) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return "", nil, nil
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "test-ca"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign,
+		BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return "", nil, nil
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return "", nil, nil
+	}
+	caFile := filepath.Join(dir, "ca.pem")
+	if err := os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+		return "", nil, nil
+	}
+	return caFile, cert, key
 }

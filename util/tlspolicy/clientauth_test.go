@@ -222,7 +222,7 @@ func TestClientCertRevokedAndReload(t *testing.T) {
 
 	// Revoke the certificate; the watcher must pick up the CRL change without a restart.
 	writeCRL(t, ca, crlFile, leaf.SerialNumber)
-	os.Chtimes(crlFile, time.Now(), time.Now().Add(time.Second))
+	require.NoError(t, os.Chtimes(crlFile, time.Now(), time.Now().Add(time.Second)))
 	require.Eventually(t, func() bool {
 		_, err := dialWithClientCert(t, addr, pool, &validCert)
 		return err != nil

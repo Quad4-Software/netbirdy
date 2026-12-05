@@ -126,7 +126,9 @@ func TestClientCertHandshakeEndToEnd(t *testing.T) {
 		ClientCAs:    pool,
 		MinVersion:   tls.VersionTLS13,
 	}
-	ApplyServer(serverCfg, tls.VersionTLS13, ProfileModern)
+	if err := ApplyServer(serverCfg, tls.VersionTLS13, ProfileModern); err != nil {
+		t.Fatal(err)
+	}
 
 	ln, err := tls.Listen("tcp", "127.0.0.1:0", serverCfg)
 	if err != nil {
