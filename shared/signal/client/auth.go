@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/netbirdio/netbird/shared/peerauth"
+	"github.com/netbirdio/netbird/shared/peerauth/peercert"
+
+	log "github.com/sirupsen/logrus"
 )
 
 // proofRefreshInterval keeps one proof per window, so Signal can cache its verification. It
@@ -39,6 +42,14 @@ func (a *authCredentials) update(token []byte) bool {
 	a.token = nil
 	if len(token) > 0 {
 		a.token = append([]byte(nil), token...)
+		if a.key != nil {
+			// The peer-auth TLS certificate rides on the same material, so a
+			// server in a requiring mode can authenticate this peer at the
+			// handshake already.
+			if err := peercert.Shared.Update(a.key, a.token); err != nil {
+				log.Errorf("cannot build peer auth certificate: %v", err)
+			}
+		}
 	}
 	a.proof = peerauth.Proof{}
 	return had != (a.token != nil)

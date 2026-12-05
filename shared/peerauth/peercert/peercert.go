@@ -159,3 +159,8 @@ func buildCertificate(authKey ed25519.PrivateKey, token []byte, now time.Time) (
 		Leaf:        leaf,
 	}, notAfter, nil
 }
+
+// Shared is the process-wide provider the signal and relay clients feed with
+// the peer's token and auth key. One daemon has one identity, so a single
+// provider serves every connection.
+var Shared = &Provider{}

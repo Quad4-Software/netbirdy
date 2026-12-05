@@ -16,6 +16,7 @@ import (
 
 	"github.com/netbirdio/netbird/client/netevents/sweep"
 	"github.com/netbirdio/netbird/shared/peerauth"
+	"github.com/netbirdio/netbird/shared/peerauth/peercert"
 	auth "github.com/netbirdio/netbird/shared/relay/auth/hmac"
 	"github.com/netbirdio/netbird/shared/relay/client/dialer"
 	"github.com/netbirdio/netbird/shared/relay/messages"
@@ -295,6 +296,15 @@ func (c *Client) ConnectSession(ctx context.Context) (*session, error) {
 	c.log.Infof("connecting to relay server")
 	c.connectMu.Lock()
 	defer c.connectMu.Unlock()
+
+	// Offer the peer-auth certificate on the TLS handshake when this client
+	// holds a bound token. Servers that ask for a certificate get it; the rest
+	// are unaffected.
+	if token, isAuthToken := c.authTokenStore.Credentials(); isAuthToken && c.authKey != nil {
+		if err := peercert.Shared.Update(c.authKey, token); err != nil {
+			c.log.Errorf("cannot build peer auth certificate: %v", err)
+		}
+	}
 
 	if s := c.CurrentSession(); s != nil {
 		return s, nil
