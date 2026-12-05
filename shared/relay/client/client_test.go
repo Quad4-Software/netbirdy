@@ -992,3 +992,87 @@ func dropSession(t *testing.T, s *session) {
 	defer cancel()
 	require.True(t, s.Wait(ctx), "session did not end after its transport was closed")
 }
+
+// A relay in required mode accepts only clients presenting a valid bound token and proof.
+func TestClient_RequiredModeMatrix(t *testing.T) {
+	ctx := context.Background()
+	serverListenAddr := "127.0.0.1:51131"
+	mgmtPub, mgmtKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	keys, err := peerauth.NewEd25519Keys([]ed25519.PublicKey{mgmtPub})
+	require.NoError(t, err)
+	serverCfg := newClientTestServerConfig(serverListenAddr)
+	serverCfg.PeerAuth = server.PeerAuthConfig{
+		Keys:      keys,
+		Hostnames: []string{"127.0.0.1"},
+		Required:  true,
+		CheckTime: true,
+	}
+	srv, err := server.NewServer(serverCfg)
+	require.NoError(t, err)
+	go func() {
+		_ = srv.Listen(server.ListenerConfig{Address: serverListenAddr})
+	}()
+	t.Cleanup(func() { _ = srv.Shutdown(ctx) })
+	require.Eventually(t, func() bool {
+		conn, err := net.Dial("tcp", serverListenAddr)
+		if err != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	}, 5*time.Second, 20*time.Millisecond, "relay must start listening")
+
+	issue := func(t *testing.T, expiry time.Time) (wgtypes.Key, ed25519.PrivateKey, []byte) {
+		t.Helper()
+		wgKey, err := wgtypes.GenerateKey()
+		require.NoError(t, err)
+		authPub, authPriv, err := ed25519.GenerateKey(rand.Reader)
+		require.NoError(t, err)
+		token, err := peerauth.IssueEd25519Token(mgmtKey, peerauth.Token{
+			Expiry:  expiry,
+			WGPub:   wgKey.PublicKey(),
+			AuthPub: authPub,
+		})
+		require.NoError(t, err)
+		return wgKey, authPriv, token
+	}
+	connect := func(t *testing.T, wgKey wgtypes.Key, authPriv ed25519.PrivateKey, token []byte) error {
+		t.Helper()
+		store := &hmac.TokenStore{}
+		require.NoError(t, store.UpdateAuthToken(token))
+		c := NewClient(serverCfg.ExposedAddress, store, wgKey.PublicKey().String(), iface.DefaultMTU)
+		c.authKey = authPriv
+		cErr := c.Connect(ctx)
+		if cErr == nil {
+			_ = c.Close()
+		}
+		return cErr
+	}
+
+	// Legacy client without a bound token is refused.
+	legacy := NewClient(serverCfg.ExposedAddress, hmacTokenStore, "legacy-peer", iface.DefaultMTU)
+	require.Error(t, legacy.Connect(ctx), "a client without credentials must be refused in required mode")
+
+	wgKey, authPriv, token := issue(t, time.Now().Add(time.Hour))
+	require.NoError(t, connect(t, wgKey, authPriv, token), "valid bound token must connect")
+
+	// Token signed by an unknown management key is refused.
+	_, evilMgmtKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	evilToken, err := peerauth.IssueEd25519Token(evilMgmtKey, peerauth.Token{
+		Expiry:  time.Now().Add(time.Hour),
+		WGPub:   wgKey.PublicKey(),
+		AuthPub: authPriv.Public().(ed25519.PublicKey),
+	})
+	require.NoError(t, err)
+	require.Error(t, connect(t, wgKey, authPriv, evilToken), "token from an unknown signer must be refused")
+
+	// Expired token is refused.
+	expiredWg, expiredAuth, expiredToken := issue(t, time.Now().Add(-time.Hour))
+	require.Error(t, connect(t, expiredWg, expiredAuth, expiredToken), "expired token must be refused")
+
+	// Wrong hostname in the proof is refused once hostnames are listed.
+	// Wrong-hostname proofs are covered at the handshake level in relay/server tests: a real
+	// client always signs the hostname it dials.
+}
