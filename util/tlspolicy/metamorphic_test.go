@@ -23,11 +23,13 @@ func TestProfilesAreDeterministicAndIdempotent(t *testing.T) {
 		if first.MinVersion != second.MinVersion || !reflect.DeepEqual(first.CurvePreferences, second.CurvePreferences) || !reflect.DeepEqual(first.CipherSuites, second.CipherSuites) {
 			t.Fatalf("%s profile is not deterministic", profile)
 		}
-		before := *first
+		beforeMin := first.MinVersion
+		beforeCurves := append([]tls.CurveID(nil), first.CurvePreferences...)
+		beforeCiphers := append([]uint16(nil), first.CipherSuites...)
 		if err := ApplyServer(first, tls.VersionTLS13, profile); err != nil {
 			t.Fatalf("%s reapply: %v", profile, err)
 		}
-		if before.MinVersion != first.MinVersion || !reflect.DeepEqual(before.CurvePreferences, first.CurvePreferences) || !reflect.DeepEqual(before.CipherSuites, first.CipherSuites) {
+		if beforeMin != first.MinVersion || !reflect.DeepEqual(beforeCurves, first.CurvePreferences) || !reflect.DeepEqual(beforeCiphers, first.CipherSuites) {
 			t.Fatalf("%s profile is not idempotent", profile)
 		}
 	}

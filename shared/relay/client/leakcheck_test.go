@@ -42,11 +42,22 @@ func TestClientConnectCyclesDoNotLeakGoroutines(t *testing.T) {
 	for i := 0; i < cycles; i++ {
 		connect()
 	}
+	// Teardown is asynchronous, and under a loaded machine (the full suite
+	// runs packages in parallel) it can lag far behind the last Close. Poll
+	// until the count settles instead of measuring at one fixed instant.
 	runtime.GC()
-	time.Sleep(500 * time.Millisecond)
-	runtime.GC()
-	time.Sleep(200 * time.Millisecond)
 	after := runtime.NumGoroutine()
+	settled := after
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(300 * time.Millisecond)
+		runtime.GC()
+		settled = runtime.NumGoroutine()
+		if settled <= before+8 {
+			break
+		}
+	}
+	after = settled
 	t.Logf("goroutines before=%d after=%d over %d cycles", before, after, cycles)
 	if after-before > 8 {
 		t.Errorf("goroutine count grew by %d over %d connect/close cycles", after-before, cycles)
