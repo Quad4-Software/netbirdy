@@ -435,14 +435,22 @@ func TestBindReconnect(t *testing.T) {
 	}
 
 	testString := "hello alice, I am bob"
-	_, err = chBob.Write([]byte(testString))
-	if err == nil {
-		t.Errorf("expected error when writing to channel, got nil")
+
+	// Alice reconnected, so the channel bound to her old session must die.
+	// The teardown reaches bob asynchronously through the server, so wait
+	// for it instead of assuming the very first write already fails.
+	select {
+	case <-chBob.Context().Done():
+	case <-time.After(10 * time.Second):
+		t.Fatal("bob's channel to the old alice session was not torn down")
+	}
+	if _, err = chBob.Write([]byte(testString)); err == nil {
+		t.Errorf("expected error when writing to a torn down channel, got nil")
 	}
 
 	chBob, err = clientBob.OpenConn(ctx, "alice")
 	if err != nil {
-		t.Errorf("failed to bind channel: %s", err)
+		t.Fatalf("failed to bind channel: %s", err)
 	}
 
 	_, err = chBob.Write([]byte(testString))
