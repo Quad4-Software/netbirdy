@@ -72,6 +72,11 @@ type ClientCertOptions struct {
 	// verified with. Modes peer-auth and peer-auth-or-ca refuse to configure
 	// without them.
 	PeerAuthKeys peerauth.TokenKeys
+	// OnAuthResult, when set, is called once per TLS handshake with the
+	// outcome class, so servers can meter how many clients still connect
+	// without a certificate before verification is enforced. It must be
+	// cheap and non-blocking; it runs inside the handshake.
+	OnAuthResult func(AuthResult)
 }
 
 // ClientCertWatcher watches the CA and CRL files and reloads them when their
@@ -89,6 +94,22 @@ type ClientCertWatcher struct {
 	serials  map[string]struct{}
 	loaded   bool
 }
+
+// AuthResult classifies the client certificate outcome of one handshake.
+type AuthResult string
+
+const (
+	// AuthResultCertificateValid is a handshake where a presented certificate
+	// verified.
+	AuthResultCertificateValid AuthResult = "certificate_valid"
+	// AuthResultCertificateInvalid is a handshake where a presented
+	// certificate failed verification. The handshake is refused either way;
+	// the counter exists so operators see attack or misconfiguration volume.
+	AuthResultCertificateInvalid AuthResult = "certificate_invalid"
+	// AuthResultNoCertificate is a handshake where the client presented no
+	// certificate in a mode that tolerates its absence.
+	AuthResultNoCertificate AuthResult = "no_certificate"
+)
 
 // ConfigureClientAuth arranges client certificate verification on cfg through
 // GetConfigForClient. It refuses to start in require mode when the CA file or
@@ -128,6 +149,10 @@ func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWa
 	}
 
 	keys := opts.PeerAuthKeys
+	report := opts.OnAuthResult
+	if report == nil {
+		report = func(AuthResult) {}
+	}
 	base := cfg
 	cfg.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 		if w != nil {
@@ -151,20 +176,31 @@ func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWa
 				clone.ClientAuth = tls.RequireAndVerifyClientCert
 			}
 			clone.VerifyConnection = func(cs tls.ConnectionState) error {
-				return verifyCAClientCertificates(cs.PeerCertificates, w.revokedSerials())
+				if len(cs.PeerCertificates) == 0 {
+					report(AuthResultNoCertificate)
+					return nil
+				}
+				err := verifyCAClientCertificates(cs.PeerCertificates, w.revokedSerials())
+				report(classifyVerifyOutcome(err))
+				return err
 			}
 		case ClientCertPeerAuth:
 			clone.ClientAuth = tls.RequireAnyClientCert
 			clone.VerifyConnection = func(cs tls.ConnectionState) error {
-				return verifyPeerAuthCertificates(cs.PeerCertificates, keys)
+				err := verifyPeerAuthCertificates(cs.PeerCertificates, keys)
+				report(classifyVerifyOutcome(err))
+				return err
 			}
 		case ClientCertPeerAuthOptional:
 			clone.ClientAuth = tls.RequestClientCert
 			clone.VerifyConnection = func(cs tls.ConnectionState) error {
 				if len(cs.PeerCertificates) == 0 {
+					report(AuthResultNoCertificate)
 					return nil
 				}
-				return verifyPeerAuthCertificates(cs.PeerCertificates, keys)
+				err := verifyPeerAuthCertificates(cs.PeerCertificates, keys)
+				report(classifyVerifyOutcome(err))
+				return err
 			}
 		case ClientCertPeerAuthOrCA:
 			clone.ClientAuth = tls.RequireAnyClientCert
@@ -178,12 +214,23 @@ func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWa
 					pool = w.certPool()
 					serials = w.revokedSerials()
 				}
-				return verifyPeerAuthOrCA(cs.PeerCertificates, keys, pool, serials)
+				err := verifyPeerAuthOrCA(cs.PeerCertificates, keys, pool, serials)
+				report(classifyVerifyOutcome(err))
+				return err
 			}
 		}
 		return clone, nil
 	}
 	return w, nil
+}
+
+// classifyVerifyOutcome maps a verification error onto the auth result
+// classes: absence of error means the presented certificate verified.
+func classifyVerifyOutcome(err error) AuthResult {
+	if err == nil {
+		return AuthResultCertificateValid
+	}
+	return AuthResultCertificateInvalid
 }
 
 // verifyPeerAuthCertificates authenticates the presented chain as a peer-auth

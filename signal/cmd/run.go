@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/crypto/acme/autocert"
 	"golang.org/x/net/http2"
@@ -362,6 +363,7 @@ func applySignalTLSPolicy(config *tls.Config) error {
 		CRLFile:      signalClientCRLFile,
 		Mode:         mode,
 		PeerAuthKeys: peerAuthCfg.Keys,
+		OnAuthResult: tlspolicy.ReportAuthResults(mode, otel.Meter(""), "signal_client_cert_auth_total", "--client-cert-mode peer-auth --peer-auth-required"),
 	})
 	return err
 }

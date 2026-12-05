@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"go.opentelemetry.io/otel"
 	"net"
 	"net/http"
 	"os"
@@ -517,6 +518,7 @@ func applyRelayTLSPolicy(cfg *Config, tlsCfg *tls.Config) (*tls.Config, bool, er
 		CRLFile:      cfg.ClientCRLFile,
 		Mode:         mode,
 		PeerAuthKeys: keys,
+		OnAuthResult: tlspolicy.ReportAuthResults(mode, otel.Meter(""), "relay_client_cert_auth_total", "--client-cert-mode peer-auth --peer-auth-required"),
 	}); err != nil {
 		return nil, false, err
 	}

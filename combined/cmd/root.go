@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"go.opentelemetry.io/otel"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -420,6 +421,7 @@ func applyCombinedClientAuth(tlsConfig *tls.Config, cfg *CombinedConfig) error {
 		CRLFile:      cfg.Server.ClientCert.CRLFile,
 		Mode:         mode,
 		PeerAuthKeys: keys,
+		OnAuthResult: tlspolicy.ReportAuthResults(mode, otel.Meter(""), "combined_client_cert_auth_total", "clientCert.mode peer-auth plus peerAuth.required"),
 	})
 	return err
 }
