@@ -2152,8 +2152,19 @@ func (e *Engine) createPeerConn(pubKey string, allowedIPs []netip.Prefix, agentV
 		peerConn.SetRosenpassInitializedPresharedKeyValidator(e.rpManager.IsPresharedKeyInitialized)
 		e.statusRecorder.SetRosenpassProtectedValidator(e.rpManager.IsPresharedKeyInitialized)
 	}
+	e.statusRecorder.SetPQBuiltinProtectedValidator(e.pqBuiltinProtected)
 
 	return peerConn, nil
+}
+
+// pqBuiltinProtected reports whether the built-in post-quantum exchange holds
+// a confirmed key for the peer, false for unknown or removed peers.
+func (e *Engine) pqBuiltinProtected(peerKey string) bool {
+	conn, exists := e.peerStore.PeerConn(peerKey)
+	if !exists {
+		return false
+	}
+	return conn.PQProtected()
 }
 
 // receiveSignalEvents connects to the Signal Service event stream to negotiate connection with remote peers

@@ -52,3 +52,37 @@ func TestPQSessionAutoAdvertises(t *testing.T) {
 		t.Fatalf("auto mode must advertise key material in the offer")
 	}
 }
+
+// TestPQProtectionMethodInSnapshot verifies the status snapshot reports the
+// active protection method per peer: built-in when the exchange holds a
+// confirmed key, rosenpass when it manages the key, none otherwise.
+func TestPQProtectionMethodInSnapshot(t *testing.T) {
+	recorder := NewRecorder("https://mgm")
+	recorder.SetPQBuiltinProtectedValidator(func(key string) bool { return key == "builtin-peer" })
+	recorder.SetRosenpassProtectedValidator(func(key string) bool { return key == "rosenpass-peer" })
+
+	for _, tc := range []struct {
+		pubKey string
+		want   string
+	}{
+		{"builtin-peer", pqProtectionBuiltinMLKEM1024},
+		{"rosenpass-peer", pqProtectionRosenpass},
+		{"plain-peer", pqProtectionNone},
+	} {
+		if err := recorder.AddPeer(tc.pubKey, "peer.example.com", "100.64.0.1", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := recorder.UpdatePeerState(State{PubKey: tc.pubKey}); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		for _, s := range recorder.GetFullStatus().Peers {
+			if s.PubKey == tc.pubKey {
+				got = s.PQProtection
+			}
+		}
+		if got != tc.want {
+			t.Errorf("peer %s: protection %q, want %q", tc.pubKey, got, tc.want)
+		}
+	}
+}

@@ -82,6 +82,7 @@ type PeerStateDetailOutput struct {
 	Latency                time.Duration    `json:"latency" yaml:"latency"`
 	RosenpassEnabled       bool             `json:"quantumResistance" yaml:"quantumResistance"`
 	RosenpassProtected     bool             `json:"postQuantumProtected" yaml:"postQuantumProtected"`
+	PQProtection           string           `json:"postQuantumProtectionMethod,omitempty" yaml:"postQuantumProtectionMethod,omitempty"`
 	Networks               []string         `json:"networks" yaml:"networks"`
 }
 
@@ -408,6 +409,7 @@ func mapPeers(
 			Latency:                pbPeerState.GetLatency().AsDuration(),
 			RosenpassEnabled:       pbPeerState.GetRosenpassEnabled(),
 			RosenpassProtected:     pbPeerState.GetRosenpassProtected(),
+			PQProtection:           pbPeerState.GetPqProtection(),
 			Networks:               pbPeerState.GetNetworks(),
 		}
 
@@ -909,7 +911,7 @@ func parsePeers(peers PeersStateOutput, rosenpassEnabled, rosenpassPermissive bo
 				"  Last WireGuard handshake: %s\n"+
 				"  Transfer status (received/sent) %s/%s\n"+
 				"  Quantum resistance: %s\n"+
-				"  Post-quantum protected: %t\n"+
+				"  Post-quantum protection: %s\n"+
 				"  Networks: %s\n"+
 				"  Latency: %s\n",
 			domain.Domain(peerState.FQDN).SafeString(),
@@ -928,7 +930,7 @@ func parsePeers(peers PeersStateOutput, rosenpassEnabled, rosenpassPermissive bo
 			toIEC(peerState.TransferReceived),
 			toIEC(peerState.TransferSent),
 			rosenpassEnabledStatus,
-			peerState.RosenpassProtected,
+			pqProtectionDisplay(peerState),
 			networks,
 			peerState.Latency.String(),
 		)
@@ -1002,6 +1004,20 @@ func countEnabled(dnsServers []NsServerGroupStateOutput) int {
 }
 
 // timeAgo returns a string representing the duration since the provided time in a human-readable format.
+// pqProtectionDisplay renders the active protection method for the detailed
+// view, preferring the method reported by the daemon and falling back to the
+// legacy boolean for older daemons that do not send it yet.
+func pqProtectionDisplay(peerState PeerStateDetailOutput) string {
+	if peerState.PQProtection != "" {
+		return peerState.PQProtection
+	}
+	if peerState.RosenpassProtected {
+		// an older daemon only reports the boolean, which Rosenpass drives
+		return "rosenpass"
+	}
+	return "none"
+}
+
 func timeAgo(t time.Time) string {
 	if t.IsZero() || t.Equal(time.Unix(0, 0)) {
 		return "-"

@@ -495,11 +495,13 @@ func TestGetFullStatus(t *testing.T) {
 		Connected: true,
 	}
 	peerState1 := State{
-		PubKey: key1,
+		PubKey:       key1,
+		PQProtection: pqProtectionNone,
 	}
 
 	peerState2 := State{
-		PubKey: key2,
+		PubKey:       key2,
+		PQProtection: pqProtectionNone,
 	}
 
 	status := NewRecorder("https://mgm")

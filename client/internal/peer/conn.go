@@ -421,6 +421,12 @@ func (conn *Conn) pqCompleted() bool {
 	return conn.pq != nil && conn.pq.key() != nil
 }
 
+// PQProtected reports whether the built-in post-quantum exchange has
+// confirmed and programmed a preshared key for this peer.
+func (conn *Conn) PQProtected() bool {
+	return conn.pqCompleted()
+}
+
 // reprogramPQKeyIfNewlyCompleted pushes the freshly confirmed post-quantum key
 // into WireGuard when the exchange completes after the endpoint was already
 // configured, as happens when the peer restarted and re-ran the exchange on an

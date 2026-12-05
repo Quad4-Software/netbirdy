@@ -25,6 +25,13 @@ const (
 	PQPSKModeRequire PQPSKMode = "require"
 )
 
+// protection method names reported in the peer status.
+const (
+	pqProtectionNone             = "none"
+	pqProtectionRosenpass        = "rosenpass"
+	pqProtectionBuiltinMLKEM1024 = "built-in ML-KEM-1024"
+)
+
 // pqSession orchestrates one built-in post-quantum PSK exchange for one peer
 // connection: who offers, who answers, how glare resolves, and when the
 // derived key may be programmed. All methods are safe for concurrent use;

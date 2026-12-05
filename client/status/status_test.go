@@ -560,7 +560,7 @@ func TestParsingToDetail(t *testing.T) {
   Last WireGuard handshake: %s
   Transfer status (received/sent) 200 B/100 B
   Quantum resistance: false
-  Post-quantum protected: false
+  Post-quantum protection: none
   Networks: 10.1.0.0/24
   Latency: 10ms
 
@@ -577,7 +577,7 @@ func TestParsingToDetail(t *testing.T) {
   Last WireGuard handshake: %s
   Transfer status (received/sent) 2.0 KiB/1000 B
   Quantum resistance: false
-  Post-quantum protected: false
+  Post-quantum protection: none
   Networks: -
   Latency: 10ms
 

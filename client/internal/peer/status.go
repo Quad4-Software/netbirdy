@@ -87,6 +87,7 @@ type State struct {
 	LatencyNoise       time.Duration
 	RosenpassEnabled   bool
 	RosenpassProtected bool
+	PQProtection       string
 	SSHHostKey         []byte
 	routes             map[string]struct{}
 }
@@ -285,6 +286,7 @@ type Status struct {
 	rosenpassEnabled            bool
 	rosenpassPermissive         bool
 	rosenpassProtectedValidator func(string) bool
+	pqBuiltinProtectedValidator   func(string) bool
 	// sessionExpiresAt is the absolute UTC instant at which the peer's SSO
 	// session expires. Zero when the peer is not SSO-tracked or login
 	// expiration is disabled. Populated from management LoginResponse /
@@ -1021,6 +1023,14 @@ func (d *Status) UpdateManagementAddress(mgmAddress string) {
 	d.mgmAddress = mgmAddress
 }
 
+// SetPQBuiltinProtectedValidator sets the dynamic check reporting whether the
+// built-in post-quantum exchange holds a confirmed key for a peer.
+func (d *Status) SetPQBuiltinProtectedValidator(validator func(string) bool) {
+	d.mux.Lock()
+	defer d.mux.Unlock()
+	d.pqBuiltinProtectedValidator = validator
+}
+
 // SetRosenpassProtectedValidator sets the dynamic Rosenpass PSK check used in status snapshots.
 func (d *Status) SetRosenpassProtectedValidator(validator func(string) bool) {
 	d.mux.Lock()
@@ -1279,6 +1289,12 @@ func (d *Status) GetPeerStates() []State {
 func (d *Status) withRosenpassProtectionLocked(state State) State {
 	if d.rosenpassProtectedValidator != nil {
 		state.RosenpassProtected = d.rosenpassProtectedValidator(state.PubKey)
+	}
+	state.PQProtection = pqProtectionNone
+	if state.RosenpassProtected {
+		state.PQProtection = pqProtectionRosenpass
+	} else if d.pqBuiltinProtectedValidator != nil && d.pqBuiltinProtectedValidator(state.PubKey) {
+		state.PQProtection = pqProtectionBuiltinMLKEM1024
 	}
 	return state
 }
@@ -1710,6 +1726,7 @@ func (fs FullStatus) ToProto() *proto.FullStatus {
 			BytesTx:                    peerState.BytesTx,
 			RosenpassEnabled:           peerState.RosenpassEnabled,
 			RosenpassProtected:         peerState.RosenpassProtected,
+			PqProtection:              peerState.PQProtection,
 			Networks:                   networks,
 			Latency:                    durationpb.New(peerState.Latency),
 			SshHostKey:                 peerState.SSHHostKey,

@@ -456,6 +456,9 @@ message PeerState {
   bytes sshHostKey = 19;
   string ipv6 = 20;
   bool rosenpassProtected = 21;
+  // pqProtection is the post-quantum protection method active for the peer:
+  // empty or "none" when unprotected, "rosenpass", or "built-in ML-KEM-1024".
+  string pqProtection = 22;
 }
 
 // LocalPeerState contains the latest state of the local peer
