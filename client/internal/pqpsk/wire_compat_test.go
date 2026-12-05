@@ -13,7 +13,7 @@ import (
 // a Body without the field parses in the new code with a nil config.
 func TestNewBodyDecodesWithoutField(t *testing.T) {
 	full := &sigproto.Body{
-		Payload:     "wgkey",
+		Payload:      "wgkey",
 		WgListenPort: 51820,
 		PqPSKConfig: &sigproto.PQPSKConfig{
 			Version:          1,
