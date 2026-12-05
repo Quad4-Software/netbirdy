@@ -21,6 +21,7 @@ import (
 )
 
 func TestUpstreamResolver_ServeDNS(t *testing.T) {
+	skipWithoutExternalDNS(t)
 
 	testCases := []struct {
 		name                string
@@ -1531,4 +1532,19 @@ func serveExampleQuery(resolver *upstreamResolverBase) *dns.Msg {
 	}
 	resolver.ServeDNS(w, new(dns.Msg).SetQuestion("example.com.", dns.TypeA))
 	return written
+}
+
+// skipWithoutExternalDNS skips tests that need real upstream resolvers when
+// the host cannot reach one. The probe is a single UDP query to the same
+// upstream the cases use, with a short deadline, so offline runs skip fast
+// instead of timing out per case. A system resolver lookup would not prove
+// anything: it can be answered by a local cache while direct upstreams are
+// unreachable.
+func skipWithoutExternalDNS(t *testing.T) {
+	t.Helper()
+	client := &dns.Client{Timeout: 2 * time.Second}
+	msg := new(dns.Msg).SetQuestion("one.one.one.one.", dns.TypeA)
+	if _, _, err := client.Exchange(msg, "8.8.8.8:53"); err != nil {
+		t.Skipf("external DNS unreachable, skipping upstream resolver test: %v", err)
+	}
 }

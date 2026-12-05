@@ -26,6 +26,7 @@ import (
 
 	"github.com/netbirdio/netbird/client/iface"
 	"github.com/netbirdio/netbird/shared/peerauth"
+	"github.com/netbirdio/netbird/shared/peerauth/peercert"
 	"github.com/netbirdio/netbird/shared/relay/auth/allow"
 	"github.com/netbirdio/netbird/shared/relay/auth/hmac"
 	"github.com/netbirdio/netbird/shared/relay/messages"
@@ -1264,4 +1265,101 @@ func issueTestCA2(dir string) (string, *x509.Certificate, *ecdsa.PrivateKey) {
 		return "", nil, nil
 	}
 	return caFile, cert, key
+}
+
+// TestClient_PeerAuthCertMode runs a real relay server in the peer-auth client
+// certificate mode: the TLS handshake itself authenticates the peer through
+// the token inside its self-signed certificate, before any relay message.
+func TestClient_PeerAuthCertMode(t *testing.T) {
+	if testCACert == nil {
+		t.Skip("test CA was not prepared in TestMain")
+	}
+	ctx := context.Background()
+	serverCert := issueTestServerCert(t, testCACert, testCAKey)
+
+	serverListenAddr := "127.0.0.1:51133"
+	mgmtPub, mgmtKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	keys, err := peerauth.NewEd25519Keys([]ed25519.PublicKey{mgmtPub})
+	require.NoError(t, err)
+
+	pool := x509.NewCertPool()
+	pool.AddCert(testCACert)
+	tlsCfg := &tls.Config{
+		Certificates: []tls.Certificate{serverCert},
+		MinVersion:   tls.VersionTLS13,
+	}
+	_, err = tlspolicy.ConfigureClientAuth(tlsCfg, tlspolicy.ClientCertOptions{
+		Mode:         tlspolicy.ClientCertPeerAuth,
+		PeerAuthKeys: keys,
+	})
+	require.NoError(t, err)
+
+	serverCfg := newClientTestServerConfig(serverListenAddr)
+	serverCfg.TLSSupport = true
+	serverCfg.ExposedAddress = "rels://" + serverListenAddr
+	serverCfg.PeerAuth = server.PeerAuthConfig{
+		Keys:      keys,
+		Hostnames: []string{"127.0.0.1"},
+		Required:  true,
+	}
+	srv, err := server.NewServer(serverCfg)
+	require.NoError(t, err)
+	go func() {
+		_ = srv.Listen(server.ListenerConfig{Address: serverListenAddr, TLSConfig: tlsCfg})
+	}()
+	t.Cleanup(func() { _ = srv.Shutdown(ctx) })
+	require.Eventually(t, func() bool {
+		conn, err := net.Dial("tcp", serverListenAddr)
+		if err != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	}, 5*time.Second, 20*time.Millisecond, "relay must start listening")
+
+	t.Cleanup(func() { peercert.Shared.Clear() })
+
+	connect := func(wgKey wgtypes.Key, authPriv ed25519.PrivateKey, token []byte) error {
+		store := &hmac.TokenStore{}
+		require.NoError(t, store.UpdateAuthToken(token))
+		c := NewClient(serverCfg.ExposedAddress, store, wgKey.PublicKey().String(), iface.DefaultMTU)
+		c.authKey = authPriv
+		cErr := c.Connect(ctx)
+		if cErr == nil {
+			_ = c.Close()
+		}
+		return cErr
+	}
+
+	wgKey, err := wgtypes.GenerateKey()
+	require.NoError(t, err)
+	authPub, authPriv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	token, err := peerauth.IssueEd25519Token(mgmtKey, peerauth.Token{
+		Expiry:  time.Now().Add(time.Hour),
+		WGPub:   wgKey.PublicKey(),
+		AuthPub: authPub,
+	})
+	require.NoError(t, err)
+
+	// The client presents the peer-auth certificate automatically: token and
+	// key are all it needs, nothing is configured.
+	require.NoError(t, connect(wgKey, authPriv, token), "a peer with a token must pass the TLS layer and connect")
+
+	// A legacy client without a token presents no certificate and fails the
+	// TLS handshake already, before any relay message.
+	peercert.Shared.Clear()
+	legacy := NewClient(serverCfg.ExposedAddress, hmacTokenStore, "legacy-peer", iface.DefaultMTU)
+	require.Error(t, legacy.Connect(ctx), "a client without a certificate must fail the TLS handshake")
+
+	// A stranger presenting a self-signed certificate without a valid token
+	// fails the TLS handshake as well.
+	strangerStore := &hmac.TokenStore{}
+	require.NoError(t, strangerStore.UpdateAuthToken(token))
+	stranger := NewClient(serverCfg.ExposedAddress, strangerStore, "stranger", iface.DefaultMTU)
+	_, wrongKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	stranger.authKey = wrongKey
+	require.Error(t, stranger.Connect(ctx), "a certificate whose key the token does not bind must fail the handshake")
 }
