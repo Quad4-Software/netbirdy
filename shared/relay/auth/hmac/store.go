@@ -53,8 +53,12 @@ func (a *TokenStore) UpdateAuthToken(token []byte) error {
 	return nil
 }
 
-// Credentials returns the current token and whether it is the auth token.
+// Credentials returns the current token and whether it is the auth token. A nil
+// store reports no credentials, which reads as a legacy client.
 func (a *TokenStore) Credentials() ([]byte, bool) {
+	if a == nil {
+		return nil, false
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return append([]byte(nil), a.token...), a.authToken
