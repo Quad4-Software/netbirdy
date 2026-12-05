@@ -204,6 +204,15 @@ func execute(cmd *cobra.Command, args []string) error {
 	defer flushSentry()
 	defer observability.RecoverPanic()
 
+	// Peer auth keys with no explicit mode choose the migration mode: a
+	// presented certificate is verified and bound, an absent one accepted, so
+	// the fleet can upgrade before verification is enforced. An explicit
+	// --client-cert-mode always wins.
+	if !cmd.Flags().Changed("client-cert-mode") && cobraConfig.ClientCertMode == "off" && len(cobraConfig.PeerAuthPublicKeys) > 0 && (cobraConfig.HasCertConfig() || cobraConfig.HasLetsEncrypt()) {
+		cobraConfig.ClientCertMode = string(tlspolicy.ClientCertPeerAuthOptional)
+		log.Infof("peer auth public keys configured without an explicit client certificate mode, using %s", cobraConfig.ClientCertMode)
+	}
+
 	wg := sync.WaitGroup{}
 	err = cobraConfig.Validate()
 	if err != nil {

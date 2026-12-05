@@ -66,6 +66,7 @@ var (
 	signalTLSProfile         string
 	signalClientCAFile       string
 	signalClientCertMode     string
+	signalClientCertModeSet  bool
 	signalClientCRLFile      string
 
 	// Peer auth: tokens bound to the peer keys, signed with Management's Ed25519 key
@@ -100,6 +101,8 @@ var (
 
 			// detect whether user specified a port
 			userPort := cmd.Flag("port").Changed
+
+			signalClientCertModeSet = cmd.Flags().Changed("client-cert-mode")
 
 			var tlsEnabled bool
 			if signalLetsencryptDomain != "" || (signalCertFile != "" && signalCertKey != "") {
@@ -341,7 +344,12 @@ func applySignalTLSPolicy(config *tls.Config) error {
 	if err := tlspolicy.ApplyServer(config, minVersion, profile); err != nil {
 		return err
 	}
-	mode, err := tlspolicy.ParseClientCertMode(signalClientCertMode)
+	effectiveMode := signalClientCertMode
+	if !signalClientCertModeSet && effectiveMode == "off" && len(peerAuthPublicKeys) > 0 {
+		effectiveMode = string(tlspolicy.ClientCertPeerAuthOptional)
+		log.Infof("peer auth public keys configured without an explicit client certificate mode, using %s", effectiveMode)
+	}
+	mode, err := tlspolicy.ParseClientCertMode(effectiveMode)
 	if err != nil {
 		return fmt.Errorf("invalid --client-cert-mode: %w", err)
 	}
