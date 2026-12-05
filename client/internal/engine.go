@@ -653,6 +653,7 @@ func (e *Engine) Start(netbirdConfig *mgmProto.NetbirdConfig, mgmtURL *url.URL) 
 
 	if e.config.RosenpassEnabled {
 		log.Infof("rosenpass is enabled")
+		log.Infof("rosenpass is deprecated: the built-in post-quantum preshared key exchange is the preferred protection and needs no external service")
 		if e.config.RosenpassPermissive {
 			log.Infof("running rosenpass in permissive mode")
 		} else {
