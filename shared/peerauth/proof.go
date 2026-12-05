@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/netbirdio/netbird/shared/management/domain"
 )
@@ -85,14 +86,23 @@ func VerifyProof(authPub ed25519.PublicKey, svc Service, token []byte, p Proof, 
 // form, so every spelling of one address matches.
 func NormalizeHostname(host string) (string, error) {
 	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-	if h == "" || strings.ContainsAny(h, "/[] ") {
+	if h == "" || strings.HasSuffix(h, ".") || strings.ContainsAny(h, "/[] ") || strings.IndexFunc(h, unicode.IsSpace) >= 0 {
 		return "", fmt.Errorf("%q: %w", host, ErrMalformedHost)
 	}
 	normalized, err := canonicalHost(h)
-	if err != nil || len(normalized) > math.MaxUint8 {
+	// The domain parser accepts some degenerate inputs (".xn--") and emits a
+	// degenerate normalized form for them, so the output is validated too:
+	// a hostname is one or more nonempty labels joined by single dots.
+	if err != nil || !wellFormedHostname(normalized) || len(normalized) > math.MaxUint8 {
 		return "", fmt.Errorf("%q: %w", host, ErrMalformedHost)
 	}
 	return normalized, nil
+}
+
+// wellFormedHostname reports whether h is nonempty labels joined by single
+// dots: no leading or trailing dot, no empty label.
+func wellFormedHostname(h string) bool {
+	return h != "" && !strings.HasPrefix(h, ".") && !strings.HasSuffix(h, ".") && !strings.Contains(h, "..")
 }
 
 func canonicalHost(h string) (string, error) {
