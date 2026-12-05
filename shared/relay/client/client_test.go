@@ -423,6 +423,21 @@ func TestBindReconnect(t *testing.T) {
 		t.Errorf("failed to close client: %s", err)
 	}
 
+	testString := "hello alice, I am bob"
+
+	// The teardown of alice's session reaches bob asynchronously through the
+	// server, so wait for the actual close event before writing. Waiting
+	// before alice reconnects keeps this deterministic: once she is back
+	// online the server may never report her as offline at all.
+	select {
+	case <-chBob.Context().Done():
+	case <-time.After(10 * time.Second):
+		t.Fatal("bob's channel to the closed alice session was not torn down")
+	}
+	if _, err = chBob.Write([]byte(testString)); err == nil {
+		t.Errorf("expected error when writing to a torn down channel, got nil")
+	}
+
 	clientAlice = NewClient(serverCfg.ExposedAddress, hmacTokenStore, "alice", iface.DefaultMTU)
 	err = clientAlice.Connect(ctx)
 	if err != nil {
@@ -432,20 +447,6 @@ func TestBindReconnect(t *testing.T) {
 	chAlice, err := clientAlice.OpenConn(ctx, "bob")
 	if err != nil {
 		t.Errorf("failed to bind channel: %s", err)
-	}
-
-	testString := "hello alice, I am bob"
-
-	// Alice reconnected, so the channel bound to her old session must die.
-	// The teardown reaches bob asynchronously through the server, so wait
-	// for it instead of assuming the very first write already fails.
-	select {
-	case <-chBob.Context().Done():
-	case <-time.After(10 * time.Second):
-		t.Fatal("bob's channel to the old alice session was not torn down")
-	}
-	if _, err = chBob.Write([]byte(testString)); err == nil {
-		t.Errorf("expected error when writing to a torn down channel, got nil")
 	}
 
 	chBob, err = clientBob.OpenConn(ctx, "alice")
