@@ -292,6 +292,19 @@ func (s *session) handleTransportMsg(buf []byte, bufPtr *[]byte) bool {
 	return true
 }
 
+// transportBufPool recycles the transport message buffer of writeTo, which
+// otherwise allocates once per relayed packet. maxPooledTransportBuf bounds
+// the capacity a pooled buffer may hold, so one large write does not pin
+// memory for the life of the process.
+const maxPooledTransportBuf = 64 * 1024
+
+var transportBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 0, 2048)
+		return &buf
+	},
+}
+
 func (s *session) writeTo(containerRef *connContainer, dstID messages.PeerID, payload []byte) (int, error) {
 	s.mu.Lock()
 	current, ok := s.conns[dstID]
@@ -304,15 +317,19 @@ func (s *session) writeTo(containerRef *connContainer, dstID messages.PeerID, pa
 		return 0, net.ErrClosed
 	}
 
-	// todo: use buffer pool instead of create new transport msg.
-	msg, err := messages.MarshalTransportMsg(s.encoder.Version(), dstID, payload)
-	if err != nil {
-		s.log.Errorf("failed to marshal transport message: %s", err)
-		return 0, err
-	}
+	bufPtr := transportBufPool.Get().(*[]byte)
+	msg := messages.AppendTransportMsg((*bufPtr)[:0], s.encoder.Version(), dstID, payload)
 
-	// the write always return with 0 length because the underling does not support the size feedback.
-	_, err = s.conn.Write(msg)
+	// The write always returns 0 length because the underlying transport does
+	// not support size feedback. Every dialer transport is synchronous for
+	// the caller: the websocket writer flushes the frame before Write returns
+	// and quic-go copies the datagram payload in SendDatagram, so the buffer
+	// is free for reuse as soon as Write returns.
+	_, err := s.conn.Write(msg)
+	if cap(*bufPtr) <= maxPooledTransportBuf {
+		*bufPtr = msg[:0]
+		transportBufPool.Put(bufPtr)
+	}
 	if err != nil {
 		if errors.Is(err, netErr.ErrDatagramTooLarge) {
 			s.onDatagramTooLarge(err)
