@@ -64,6 +64,9 @@ var (
 	signalCertKey            string
 	signalMinTLSVersion      string
 	signalTLSProfile         string
+	signalClientCAFile       string
+	signalClientCertMode     string
+	signalClientCRLFile      string
 
 	// Peer auth: tokens bound to the peer keys, signed with Management's Ed25519 key
 	peerAuthPublicKeys []string
@@ -335,7 +338,19 @@ func applySignalTLSPolicy(config *tls.Config) error {
 	if err := tlspolicy.Validate(profile, minVersion); err != nil {
 		return err
 	}
-	return tlspolicy.ApplyServer(config, minVersion, profile)
+	if err := tlspolicy.ApplyServer(config, minVersion, profile); err != nil {
+		return err
+	}
+	mode, err := tlspolicy.ParseClientCertMode(signalClientCertMode)
+	if err != nil {
+		return fmt.Errorf("invalid --client-cert-mode: %w", err)
+	}
+	_, err = tlspolicy.ConfigureClientAuth(config, tlspolicy.ClientCertOptions{
+		CAFile:  signalClientCAFile,
+		CRLFile: signalClientCRLFile,
+		Mode:    mode,
+	})
+	return err
 }
 
 func startServerWithCertManager(certManager *autocert.Manager, grpcRootHandler http.Handler) (net.Listener, error) {
@@ -444,5 +459,8 @@ func init() {
 	runCmd.PersistentFlags().StringVar(&signalCertKey, "cert-key", "", "Location of your SSL certificate private key. Can be used when you have an existing certificate and don't want a new certificate be generated automatically. If letsencrypt-domain is specified this property has no effect")
 	runCmd.PersistentFlags().StringVar(&signalMinTLSVersion, "min-tls-version", "1.3", "Minimum TLS version for terminated TLS listeners: 1.2 or 1.3")
 	runCmd.PersistentFlags().StringVar(&signalTLSProfile, "tls-profile", "modern", "TLS key-exchange profile for terminated listeners: modern or strict")
+	runCmd.PersistentFlags().StringVar(&signalClientCAFile, "client-ca-file", "", "PEM bundle of CAs allowed to sign client certificates")
+	runCmd.PersistentFlags().StringVar(&signalClientCertMode, "client-cert-mode", "off", "client certificate verification: off, request, or require")
+	runCmd.PersistentFlags().StringVar(&signalClientCRLFile, "client-crl-file", "", "optional PEM or DER CRL; revoked client certificates are refused")
 	setFlagsFromEnvVars(runCmd)
 }
