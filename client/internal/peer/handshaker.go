@@ -47,6 +47,21 @@ type OfferAnswer struct {
 	RelaySrvIP netip.Addr
 	// SessionID is the unique identifier of the session, used to discard old messages
 	SessionID *ICESessionID
+
+	// PQPSK carries one half of the built-in post-quantum preshared key
+	// exchange. An offer holds the encapsulation key, an answer the ciphertext
+	// and key confirmation tag. Nil when the peer does not support the
+	// exchange or the mode is off.
+	PQPSK *PQPSKMaterial
+}
+
+// PQPSKMaterial is the wire material of the built-in post-quantum preshared
+// key exchange, converted to and from the signal protocol at the boundary.
+type PQPSKMaterial struct {
+	Version          uint32
+	EncapsulationKey []byte
+	Ciphertext       []byte
+	Binding          []byte
 }
 
 func (o *OfferAnswer) hasICECredentials() bool {

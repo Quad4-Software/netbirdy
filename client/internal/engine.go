@@ -3163,6 +3163,7 @@ func convertToOfferAnswer(msg *sProto.Message) (*peer.OfferAnswer, error) {
 		RelaySrvAddress: msg.GetBody().GetRelayServerAddress(),
 		RelaySrvIP:      relayIP,
 		SessionID:       sessionID,
+		PQPSK:           peer.PQPSKFromProto(msg.GetBody().GetPqPSKConfig()),
 	}
 	return &offerAnswer, nil
 }

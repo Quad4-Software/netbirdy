@@ -56,6 +56,9 @@ type CredentialPayload struct {
 	RelaySrvAddress string
 	RelaySrvIP      netip.Addr
 	SessionID       []byte
+	// PQPSK is the post-quantum preshared key exchange material, nil when the
+	// exchange is not in use for this message.
+	PQPSK *proto.PQPSKConfig
 }
 
 // UnMarshalCredential parses the credentials from the message and returns a Credential instance
@@ -82,7 +85,8 @@ func MarshalCredential(myKey wgtypes.Key, remoteKey string, p CredentialPayload)
 			RosenpassPubKey:     p.RosenpassPubKey,
 			RosenpassServerAddr: p.RosenpassAddr,
 		},
-		SessionId: p.SessionID,
+		SessionId:   p.SessionID,
+		PqPSKConfig: p.PQPSK,
 	}
 	if p.RelaySrvAddress != "" {
 		body.RelayServerAddress = &p.RelaySrvAddress

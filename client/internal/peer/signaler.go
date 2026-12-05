@@ -66,6 +66,7 @@ func (s *Signaler) signalOfferAnswer(offerAnswer OfferAnswer, remoteKey string, 
 		RelaySrvAddress: offerAnswer.RelaySrvAddress,
 		RelaySrvIP:      offerAnswer.RelaySrvIP,
 		SessionID:       sessionIDBytes,
+		PQPSK:           pqpskToProto(offerAnswer.PQPSK),
 	})
 	if err != nil {
 		return err
@@ -86,4 +87,32 @@ func (s *Signaler) SignalIdle(remoteKey string) error {
 			Type: sProto.Body_GO_IDLE,
 		},
 	})
+}
+
+// pqpskToProto converts the exchange material to its wire form at the signal
+// protocol boundary.
+func pqpskToProto(m *PQPSKMaterial) *sProto.PQPSKConfig {
+	if m == nil {
+		return nil
+	}
+	return &sProto.PQPSKConfig{
+		Version:          m.Version,
+		EncapsulationKey: m.EncapsulationKey,
+		Ciphertext:       m.Ciphertext,
+		Binding:          m.Binding,
+	}
+}
+
+// PQPSKFromProto converts the wire form of the exchange material into the
+// internal representation. Returns nil when the message carries none.
+func PQPSKFromProto(cfg *sProto.PQPSKConfig) *PQPSKMaterial {
+	if cfg == nil {
+		return nil
+	}
+	return &PQPSKMaterial{
+		Version:          cfg.GetVersion(),
+		EncapsulationKey: cfg.GetEncapsulationKey(),
+		Ciphertext:       cfg.GetCiphertext(),
+		Binding:          cfg.GetBinding(),
+	}
 }
