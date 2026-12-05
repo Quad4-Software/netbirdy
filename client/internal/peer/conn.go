@@ -1196,7 +1196,9 @@ func (conn *Conn) AgentVersionString() string {
 func (conn *Conn) newPQSession() *pqSession {
 	mode := conn.config.PQPSKMode
 	if mode == "" {
-		mode = PQPSKModeAuto
+		// an unset mode is off while mixed-version testing is incomplete,
+		// keeping the zero value inert for mobile and embedded callers
+		mode = PQPSKModeOff
 	}
 	if mode == PQPSKModeOff {
 		return nil

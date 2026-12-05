@@ -57,7 +57,12 @@ another connection attempt never passes the confirmation check.
 
 ## Modes
 
-`--pq-psk auto|off|require`, default auto.
+`--pq-psk auto|off|require`, default off.
+
+The mechanism is opt-in for now: mixed-version runtime testing against
+clients that predate it is still incomplete, and a one-sided preshared key
+silently breaks a tunnel, so the exchange stays inert until it is enabled
+explicitly. The default flips to auto once that testing completes.
 
 - auto uses the exchange when both sides support it. A peer that never
   advertises support connects classically, with one warning logged per peer.
@@ -78,8 +83,9 @@ tree and keeps working for anyone who enabled it, and nothing about its
 behavior changes. When both are available for a peer, Rosenpass owns the
 preshared key exactly as it does today and the built-in exchange does not run
 for that peer, never both. The deprecation plan: the built-in mechanism is
-the preferred and default path now; Rosenpass removal is not scheduled before
-a later release once fleet telemetry shows built-in coverage.
+the preferred path once it is enabled by default; Rosenpass removal is not
+scheduled before a later release once fleet telemetry shows built-in
+coverage.
 
 ## Implementation status
 

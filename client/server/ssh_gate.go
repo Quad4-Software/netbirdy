@@ -467,11 +467,11 @@ func pqPSKModeRank(mode string) int {
 	switch mode {
 	case "require":
 		return 2
-	case "off":
-		return 0
-	default:
-		// auto and empty, an unset mode means auto
+	case "auto":
 		return 1
+	default:
+		// off and empty, an unset mode means off
+		return 0
 	}
 }
 
