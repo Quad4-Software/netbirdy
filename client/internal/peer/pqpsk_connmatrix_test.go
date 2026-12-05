@@ -32,14 +32,6 @@ func pqMatrixConn(t *testing.T, mode PQPSKMode) *Conn {
 	return conn
 }
 
-// pqMatrixOffer builds a remote offer carrying valid key material from a
-// fresh peer, as a supporting client would send it.
-func pqMatrixOffer(t *testing.T, conn *Conn) *OfferAnswer {
-	t.Helper()
-	remote := newPQSession(pqTestLog(), PQPSKModeAuto, mustParseWGKey(t, connConf.Key), mustParseWGKey(t, connConf.LocalKey), nil)
-	return pqOfferFrom(remote)
-}
-
 func mustParseWGKey(t *testing.T, s string) []byte {
 	t.Helper()
 	k, err := wgtypes.ParseKey(s)
