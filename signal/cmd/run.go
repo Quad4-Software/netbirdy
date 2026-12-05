@@ -465,7 +465,7 @@ func init() {
 	runCmd.PersistentFlags().StringVar(&signalMinTLSVersion, "min-tls-version", "1.3", "Minimum TLS version for terminated TLS listeners: 1.2 or 1.3")
 	runCmd.PersistentFlags().StringVar(&signalTLSProfile, "tls-profile", "modern", "TLS key-exchange profile for terminated listeners: modern or strict")
 	runCmd.PersistentFlags().StringVar(&signalClientCAFile, "client-ca-file", "", "PEM bundle of CAs allowed to sign client certificates")
-	runCmd.PersistentFlags().StringVar(&signalClientCertMode, "client-cert-mode", "off", "client certificate verification: off, request, require, peer-auth, or peer-auth-or-ca")
+	runCmd.PersistentFlags().StringVar(&signalClientCertMode, "client-cert-mode", "off", "client certificate verification: off, request, require, peer-auth, peer-auth-or-ca, or peer-auth-optional")
 	runCmd.PersistentFlags().StringVar(&signalClientCRLFile, "client-crl-file", "", "optional PEM or DER CRL; revoked client certificates are refused")
 	setFlagsFromEnvVars(runCmd)
 }

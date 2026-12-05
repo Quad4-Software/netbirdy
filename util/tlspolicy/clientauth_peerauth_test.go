@@ -120,6 +120,32 @@ func TestPeerAuthModeMatrix(t *testing.T) {
 	}
 }
 
+// TestPeerAuthOptionalMode covers the migration mode: a client without a
+// certificate connects, a valid peer-auth certificate connects, and a
+// presented but invalid certificate is still refused.
+func TestPeerAuthOptionalMode(t *testing.T) {
+	dir := t.TempDir()
+	ca := newTestCA(t, dir, "ca")
+	f := newPeerAuthFixture(t)
+	validCert := peerAuthCert(t, f)
+
+	opts := ClientCertOptions{Mode: ClientCertPeerAuthOptional, PeerAuthKeys: f.keys}
+	addr, pool := startPeerAuthServer(t, ca, opts)
+
+	_, err := dialWithClientCert(t, addr, pool, nil)
+	require.NoError(t, err, "a client without a certificate must connect in optional mode")
+
+	state, err := dialWithClientCert(t, addr, pool, validCert)
+	require.NoError(t, err, "a valid peer auth certificate must connect")
+	require.Equal(t, tls.X25519MLKEM768, state.CurveID, "hybrid key exchange survives client authentication")
+
+	_, randomKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	stranger := selfSignedEd25519(t, randomKey)
+	_, err = dialWithClientCert(t, addr, pool, stranger)
+	require.Error(t, err, "a presented but invalid certificate must be refused even in optional mode")
+}
+
 func TestPeerAuthOrCAAcceptsCACert(t *testing.T) {
 	dir := t.TempDir()
 	ca := newTestCA(t, dir, "ca")

@@ -33,6 +33,11 @@ const (
 	// ClientCertPeerAuthOrCA requires a client certificate that is either a
 	// valid peer-auth certificate or signed by the configured CA.
 	ClientCertPeerAuthOrCA ClientCertMode = "peer-auth-or-ca"
+	// ClientCertPeerAuthOptional verifies and binds a peer-auth certificate
+	// when one is presented but accepts its absence, so legacy clients keep
+	// connecting while the fleet migrates. A presented but invalid certificate
+	// is never accepted.
+	ClientCertPeerAuthOptional ClientCertMode = "peer-auth-optional"
 )
 
 // ParseClientCertMode parses the user-facing client certificate mode.
@@ -48,8 +53,10 @@ func ParseClientCertMode(value string) (ClientCertMode, error) {
 		return ClientCertPeerAuth, nil
 	case ClientCertPeerAuthOrCA:
 		return ClientCertPeerAuthOrCA, nil
+	case ClientCertPeerAuthOptional:
+		return ClientCertPeerAuthOptional, nil
 	default:
-		return "", fmt.Errorf("invalid client certificate mode %q: must be off, request, require, peer-auth, or peer-auth-or-ca", value)
+		return "", fmt.Errorf("invalid client certificate mode %q: must be off, request, require, peer-auth, peer-auth-or-ca, or peer-auth-optional", value)
 	}
 }
 
@@ -97,7 +104,7 @@ func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWa
 		return nil, nil //nolint:nilnil // off: no watcher needed
 	}
 
-	peerAuth := mode == ClientCertPeerAuth || mode == ClientCertPeerAuthOrCA
+	peerAuth := mode == ClientCertPeerAuth || mode == ClientCertPeerAuthOrCA || mode == ClientCertPeerAuthOptional
 	if peerAuth {
 		if err := opts.PeerAuthKeys.Validate(); err != nil {
 			return nil, fmt.Errorf("client certificate mode %s requires valid Management public keys (--peer-auth-public-keys): %w", mode, err)
@@ -149,6 +156,14 @@ func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWa
 		case ClientCertPeerAuth:
 			clone.ClientAuth = tls.RequireAnyClientCert
 			clone.VerifyConnection = func(cs tls.ConnectionState) error {
+				return verifyPeerAuthCertificates(cs.PeerCertificates, keys)
+			}
+		case ClientCertPeerAuthOptional:
+			clone.ClientAuth = tls.RequestClientCert
+			clone.VerifyConnection = func(cs tls.ConnectionState) error {
+				if len(cs.PeerCertificates) == 0 {
+					return nil
+				}
 				return verifyPeerAuthCertificates(cs.PeerCertificates, keys)
 			}
 		case ClientCertPeerAuthOrCA:

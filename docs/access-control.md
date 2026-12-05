@@ -167,6 +167,11 @@ signing RPC, no state on either side.
 - `peer-auth-or-ca` accepts either a valid peer-auth certificate or one
   signed by the CA bundle in `--client-ca-file`. Use it when servers or
   machines outside the peer fleet also need access.
+- `peer-auth-optional` verifies and binds a peer-auth certificate when one
+  is presented but accepts clients without one. It is the migration mode:
+  run it while the fleet upgrades, watch who still connects without a
+  certificate, then switch to `peer-auth` once every peer presents one. A
+  presented but invalid certificate is always refused.
 
 Both modes refuse to start without `--peer-auth-public-keys`, so a
 misconfigured server fails closed instead of allowing everyone. The
