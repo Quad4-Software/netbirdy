@@ -167,6 +167,19 @@ signing RPC, no state on either side.
 - `peer-auth-or-ca` accepts either a valid peer-auth certificate or one
   signed by the CA bundle in `--client-ca-file`. Use it when servers or
   machines outside the peer fleet also need access.
+
+## Combined server defaults
+
+A combined server with no explicit configuration creates its peer auth
+signing key under the management data directory on first start and runs the
+local Relay and Signal in `peer-auth-optional` mode. New installs therefore
+issue tokens and verify presented certificates without any flag. Upgrading
+an existing install adds token issuance and optional verification only,
+never a requirement: clients without a certificate connect exactly as
+before, and explicit `clientCert.mode` or `peerAuth.signingKeyFile`
+settings always win. When the counters show no `no_certificate` connections
+left, enforce with mode `peer-auth` plus `peerAuth.required`.
+
 - `peer-auth-optional` verifies and binds a peer-auth certificate when one
   is presented but accepts clients without one. It is the migration mode:
   run it while the fleet upgrades, watch who still connects without a

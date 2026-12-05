@@ -47,7 +47,9 @@ func TestLoadConfigPreservesLegacyYAMLSemantics(t *testing.T) {
   unknownSetting: true
 `,
 			validate: func(t *testing.T, cfg *CombinedConfig) {
-				assert.Equal(t, DefaultConfig().Server, cfg.Server, "Unknown YAML fields should remain ignored")
+				want := DefaultConfig()
+				want.applyPeerAuthDefaults()
+				assert.Equal(t, want.Server, cfg.Server, "Unknown YAML fields should remain ignored")
 			},
 		},
 		{
@@ -337,8 +339,10 @@ func TestLoadConfigPreservesLegacyEmptyPathReturnsPlainDefaults(t *testing.T) {
 
 	cfg, err := LoadConfig("")
 	require.NoError(t, err)
-	assert.Equal(t, DefaultConfig(), cfg,
-		"Legacy LoadConfig(\"\") returned DefaultConfig() before consulting anything else, including ApplySimplifiedDefaults")
+	want := DefaultConfig()
+	want.applyPeerAuthDefaults()
+	assert.Equal(t, want, cfg,
+		"Legacy LoadConfig(\"\") returned DefaultConfig() before consulting anything else, including ApplySimplifiedDefaults; the peer auth defaults are the one deliberate exception, applied to every load")
 	assert.False(t, cfg.Relay.Enabled, "Legacy empty path never enabled the embedded relay")
 	assert.False(t, cfg.Signal.Enabled, "Legacy empty path never enabled the embedded signal")
 	assert.False(t, cfg.Management.Enabled, "Legacy empty path never enabled management")

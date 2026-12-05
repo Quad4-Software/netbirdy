@@ -503,7 +503,29 @@ func LoadConfig(configPath string) (*CombinedConfig, error) {
 	applyServerSecretEnv(cfg)
 
 	cfg.ApplySimplifiedDefaults()
+	cfg.applyPeerAuthDefaults()
 	return cfg, nil
+}
+
+// applyPeerAuthDefaults makes a fresh combined server issue and verify peer
+// auth material without any configuration: the signing key lives under the
+// management data directory and is created on first start, and the client
+// certificate mode defaults to the migration mode, which verifies a
+// presented certificate but accepts its absence. Explicit configuration
+// always wins, so an upgrade only adds optional verification, never a
+// requirement, and an operator who wants none of it sets clientCert.mode
+// off or peerAuth.signingKeyFile explicitly.
+func (c *CombinedConfig) applyPeerAuthDefaults() {
+	if c.Server.PeerAuth.SigningKeyFile == "" {
+		dir := c.Management.DataDir
+		if dir == "" {
+			dir = c.Server.DataDir
+		}
+		c.Server.PeerAuth.SigningKeyFile = filePath.Join(dir, "peer-auth-signing-key.pem")
+	}
+	if c.Server.ClientCert.Mode == "" {
+		c.Server.ClientCert.Mode = string(tlspolicy.ClientCertPeerAuthOptional)
+	}
 }
 
 // applyServerSecretEnv copies non-empty environment overrides onto the parsed

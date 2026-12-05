@@ -246,6 +246,7 @@ func createAllServers(ctx context.Context, cfg *CombinedConfig) (*serverInstance
 		if err := applyCombinedClientAuth(tlsConfig, cfg); err != nil {
 			return nil, fmt.Errorf("failed to setup client certificate authentication: %w", err)
 		}
+		log.Infof("client certificate verification mode: %s", cfg.Server.ClientCert.Mode)
 	}
 
 	if err := EnsurePeerAuthSigningKey(ctx, cfg); err != nil {
