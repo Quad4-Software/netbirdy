@@ -91,6 +91,21 @@ server:
     checkTime: false
 ```
 
+Client certificate verification has its own block, applied to the local
+relay and signal:
+
+```yaml
+server:
+  clientCert:
+    mode: "peer-auth"   # off, peer-auth, ca, or peer-auth-or-ca
+    caFile: ""          # PEM bundle, for ca and peer-auth-or-ca
+    crlFile: ""         # optional revocation list for CA-issued certs
+```
+
+`mode: peer-auth` is the recommended setting: it needs nothing beyond the
+peer-auth keys you already configured. `ca` maps to the relay and signal
+`require` mode for a bring-your-own-CA deployment.
+
 The key is generated if the file is missing, and the local relay and signal
 trust the derived public key automatically. Set `required: true` after every
 peer has synced, and remove `server.authSecret` at the same time.
@@ -118,12 +133,15 @@ Signal and relay take the same three flags:
 
 - `--client-ca-file` PEM bundle of the certificate authorities allowed to
   sign client certificates.
-- `--client-cert-mode` one of `off`, `request`, or `require` (default `off`).
-  `request` verifies a certificate when one is presented and logs the result,
-  which is useful for a dry run before enforcement. `require` refuses any
-  connection without a valid certificate.
+- `--client-cert-mode` one of `off`, `request`, `require`, `peer-auth`, or
+  `peer-auth-or-ca` (default `off`). `request` verifies a certificate when
+  one is presented and logs the result, which is useful for a dry run before
+  enforcement. `require` refuses any connection without a valid certificate
+  from your CA. The peer-auth modes need no CA at all and are described
+  below.
 - `--client-crl-file` optional PEM or DER certificate revocation list.
-  Revoked certificates are refused.
+  Revoked certificates are refused. It applies to CA-issued certificates;
+  peer-auth certificates need no CRL because they expire within a day.
 
 The CA bundle and the CRL reload when the files change, so rotation and
 revocation do not need a restart. If a file becomes unreadable after startup
@@ -134,6 +152,61 @@ Client certificates need the client authentication extended key usage, must
 be valid at the time of the handshake, and must not use weak keys (RSA below
 2048 bits, SHA-1 signatures). The hybrid post-quantum key exchange from the
 TLS profiles keeps working with client certificates.
+
+### Peer-auth certificates: mTLS without a CA
+
+The peer-auth modes move the access gate into the TLS handshake itself using
+the same Management-signed tokens as the application-layer proof. The agent
+builds a short-lived self-signed certificate from its auth key, embeds the
+token in it, and presents it automatically when the server asks for a
+certificate. There is nothing to issue, distribute, or renew: no CA, no
+signing RPC, no state on either side.
+
+- `peer-auth` requires a valid peer-auth certificate. CA-issued certificates
+  are not accepted.
+- `peer-auth-or-ca` accepts either a valid peer-auth certificate or one
+  signed by the CA bundle in `--client-ca-file`. Use it when servers or
+  machines outside the peer fleet also need access.
+
+Both modes refuse to start without `--peer-auth-public-keys`, so a
+misconfigured server fails closed instead of allowing everyone. The
+recommended one-line hardening for a relay or signal is therefore:
+
+```sh
+--client-cert-mode peer-auth --peer-auth-required --peer-auth-public-keys "<base64 key>"
+```
+
+The first flag rejects strangers at the TLS handshake, the second keeps the
+application-layer proof so a resumed or proxied connection is still
+authenticated. When both layers are on, the proof also binds to the
+certificate key, so a token extracted from memory cannot be replayed over a
+different TLS connection.
+
+Verification details: the certificate must be self-signed with the Ed25519
+key it carries, chain length exactly one, valid now, with the client
+authentication extended key usage. The embedded token must verify against
+the configured Management keys, and the certificate public key must equal
+the key the token binds. Anything else is refused. Session resumption is
+re-verified, so a stolen session ticket does not bypass the check. The token
+lives in a non-critical extension under the private enterprise arc
+`1.3.6.1.4.1.99999.1.1` (a placeholder PEN, not registered; the extension
+is only consumed by NetBirdy servers).
+
+Revocation works by expiry, not by CRL: the certificate never outlives its
+token, tokens expire quickly, and rotating a peer's keys or the Management
+signing key invalidates everything derived from them. To cut off a peer,
+delete or disable it in Management; its token stops being issued and the
+old one expires.
+
+### Agent side, automatic
+
+An agent that has a peer-auth token presents a peer-auth certificate
+whenever a server asks for one, with no configuration at all. A certificate
+from `NB_CLIENT_CERT_FILE`/`NB_CLIENT_KEY_FILE` or the MDM keys takes
+precedence when configured, for deployments that run their own CA. Legacy
+agents without a token present no certificate, exactly as before: they keep
+working against servers in `off`, `request`, or `peer-auth-or-ca` mode only
+when the CA path accepts them, and are refused by `require` and `peer-auth`.
 
 ### Agent side
 

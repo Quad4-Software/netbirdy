@@ -52,6 +52,17 @@ services:
   #      # port and command for Let's Encrypt validation
   #      - 443:443
   #    command: ["--letsencrypt-domain", "$NETBIRD_LETSENCRYPT_DOMAIN", "--log-file", "console"]
+    # Peer auth and TLS client certificates, see docs/access-control.md. Uncomment with care:
+    # in this deployment nginx terminates public TLS, so client certificates only reach Signal
+    # when peers connect to it directly.
+    # command: [
+    #   "--cert-file", "$NETBIRD_MGMT_API_CERT_FILE",
+    #   "--cert-key", "$NETBIRD_MGMT_API_CERT_KEY_FILE",
+    #   "--log-file", "console",
+    #   "--port", "80",
+    #   "--peer-auth-public-keys", "$NETBIRD_PEER_AUTH_PUBLIC_KEY",
+    #   "--client-cert-mode", "peer-auth"
+    # ]
     command: [
       "--cert-file", "$NETBIRD_MGMT_API_CERT_FILE",
       "--cert-key", "$NETBIRD_MGMT_API_CERT_KEY_FILE",
@@ -75,6 +86,10 @@ services:
     # - NB_PEER_AUTH_PUBLIC_KEYS=$NETBIRD_PEER_AUTH_PUBLIC_KEY
     # - NB_PEER_AUTH_HOSTNAMES=$NETBIRD_RELAY_DOMAIN
     # - NB_PEER_AUTH_REQUIRED=false
+    # TLS-layer gate, see docs/access-control.md. peer-auth makes agents authenticate at the
+    # handshake with the token Management already signs, no CA needed. Only meaningful when the
+    # relay is exposed directly, not behind a TLS-terminating proxy.
+    # - NB_CLIENT_CERT_MODE=peer-auth
     ports:
       - $NETBIRD_RELAY_PORT:$NETBIRD_RELAY_PORT
 

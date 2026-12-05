@@ -168,6 +168,15 @@ server:
   #   required: false      # local Relay and Signal refuse peers without a bound token; remove authSecret when enabling
   #   checkTime: false     # refuse proofs signed >10 min from the local clock; only with synced peer clocks
 
+  # TLS client certificate verification on the local Relay and Signal (optional, off by default).
+  # peer-auth is the recommended mode: agents present a short-lived certificate derived from the
+  # peer auth token above, so strangers are refused at the TLS handshake with no CA to run.
+  # It needs peerAuth.signingKeyFile. ca verifies certificates against your own CA bundle instead.
+  # clientCert:
+  #   mode: "peer-auth"  # off, peer-auth, ca, or peer-auth-or-ca
+  #   caFile: ""         # PEM bundle of client certificate CAs, for ca and peer-auth-or-ca
+  #   crlFile: ""        # optional PEM or DER revocation list for CA-issued certificates
+
   # Reverse proxy settings (optional)
   # reverseProxy:
   #   trustedHTTPProxies: []           # CIDRs of trusted reverse proxies (e.g. ["10.0.0.0/8"])

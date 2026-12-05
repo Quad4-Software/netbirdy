@@ -29,6 +29,15 @@ The reverse proxy uses `NB_PROXY_MIN_TLS_VERSION` and `NB_PROXY_TLS_PROFILE`. Si
 
 Agent client connections keep Go's minimum TLS version so older TLS-terminating reverse proxies do not break upgrades. They still prefer hybrid key exchange groups, so a compatible terminator negotiates X25519MLKEM768.
 
+## TLS client authentication
+
+Relay and Signal can verify TLS client certificates in addition to the application-layer peer proof. Two independent mechanisms share the `--client-cert-mode` flag:
+
+- Bring-your-own CA (`request` or `require`): certificates chain to an operator-supplied bundle in `--client-ca-file`, with optional revocation through `--client-crl-file`. Certificate signatures are classical, as with server certificates.
+- Peer-auth certificates (`peer-auth`, `peer-auth-or-ca`): the agent mints a short-lived self-signed Ed25519 certificate carrying its Management-signed peer token in a private extension, and the server verifies the token against the Management public keys. No CA and no certificate issuance protocol are involved; revocation is by token expiry and key rotation rather than a CRL.
+
+Both are transport gates on top of peer authentication, not replacements for it: peer identity still comes from the Management-signed token, and the hybrid key exchange of the TLS profiles applies to the session either way.
+
 ## Known gaps
 
 - There are no ML-DSA signatures. Peer authentication, certificates, JWTs, and release signatures use classical public-key algorithms.
