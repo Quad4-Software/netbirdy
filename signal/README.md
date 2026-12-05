@@ -145,3 +145,10 @@ Generate gRpc code:
 #!/bin/bash
 protoc -I proto/ proto/signalexchange.proto --go_out=. --go-grpc_out=.
 ```
+
+## Client certificate authentication
+
+TLS listeners can verify client certificates with `--client-ca-file` (PEM CA
+bundle), `--client-cert-mode` (`off`, `request`, or `require`, default
+`off`), and `--client-crl-file` (optional revocation list). The CA bundle and
+CRL reload when the files change. See docs/access-control.md for the rollout.

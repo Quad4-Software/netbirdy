@@ -113,6 +113,18 @@
     <integer>51820</integer>
     -->
 
+    <!-- ===== TLS client certificate =====
+         PEM file paths the daemon presents when signal, relay, or management
+         verify client certificates. Both keys must be set together. The key
+         file must be owned by root and not readable by group or others. -->
+    <!--
+    <key>clientCertFile</key>
+    <string>/etc/netbird/client.pem</string>
+
+    <key>clientCertKeyFile</key>
+    <string>/etc/netbird/client.key</string>
+    -->
+
     <!-- ===== Lazy connections =====
          true forces lazy connections on, false forces them off, and an
          absent key defers to the Management setting. NB_LAZY_CONN

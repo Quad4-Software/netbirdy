@@ -103,3 +103,50 @@ peer has synced, and remove `server.authSecret` at the same time.
   you enable required mode.
 - Signal refuses legacy registrations for a peer that is already connected
   with credentials, so a bound peer cannot be impersonated by a legacy one.
+
+## Client certificates (mTLS)
+
+Peer auth answers "is this a real peer of this network". Some deployments
+also want the TLS layer itself gated, so even the handshake broker is only
+reachable for machines your own PKI issued a certificate to. Signal, relay,
+and the agent support mutual TLS for this. It is independent of peer auth:
+you can run either or both. Everything defaults off.
+
+### Server side
+
+Signal and relay take the same three flags:
+
+- `--client-ca-file` PEM bundle of the certificate authorities allowed to
+  sign client certificates.
+- `--client-cert-mode` one of `off`, `request`, or `require` (default `off`).
+  `request` verifies a certificate when one is presented and logs the result,
+  which is useful for a dry run before enforcement. `require` refuses any
+  connection without a valid certificate.
+- `--client-crl-file` optional PEM or DER certificate revocation list.
+  Revoked certificates are refused.
+
+The CA bundle and the CRL reload when the files change, so rotation and
+revocation do not need a restart. If a file becomes unreadable after startup
+the server keeps the last good copy and logs an error. Starting with
+`require` and an unusable CA file fails rather than running unprotected.
+
+Client certificates need the client authentication extended key usage, must
+be valid at the time of the handshake, and must not use weak keys (RSA below
+2048 bits, SHA-1 signatures). The hybrid post-quantum key exchange from the
+TLS profiles keeps working with client certificates.
+
+### Agent side
+
+The agent presents a certificate only when the server asks for one. The
+paths come from daemon-side configuration, never from CLI or RPC input,
+because the daemon reads the files as root:
+
+- environment variables `NB_CLIENT_CERT_FILE` and `NB_CLIENT_KEY_FILE`, or
+- MDM keys `clientCertFile` and `clientCertKeyFile`, which win over the
+  environment.
+
+Both must be set together. The key file must be owned by root (or the daemon
+user) and must not be readable by group or others; symlinks are refused. The
+daemon re-reads the pair when the files change, so renewal does not need a
+restart. `netbirdy status` shows the certificate subject and expiry when one
+is configured, and the daemon logs a warning when it expires within 14 days.

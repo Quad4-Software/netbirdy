@@ -16,6 +16,10 @@
       <!-- Identity / auth -->
       <string id="ManagementURL_Name">Management URL</string>
       <string id="ManagementURL_Help">URL of the NetBirdy management server. Format: https://host[:port]. When set, users cannot override this value via UI or CLI.</string>
+      <string id="ClientCertFile_Name">Client certificate file</string>
+      <string id="ClientCertFile_Help">PEM client certificate file the daemon presents when servers verify client certificates. Requires ClientCertKeyFile.</string>
+      <string id="ClientCertKeyFile_Name">Client certificate key file</string>
+      <string id="ClientCertKeyFile_Help">PEM private key file for the client certificate. Must be owned by root or SYSTEM and not readable by other users.</string>
 
       <string id="PreSharedKey_Name">Pre-shared key</string>
       <string id="PreSharedKey_Help">WireGuard pre-shared key used as an additional symmetric secret on every peer-to-peer tunnel. Secret value.</string>
@@ -163,6 +167,16 @@
         <textBox refId="ManagementURL_Text">
           <label>Management URL:</label>
           <defaultValue>https://api.netbird.io:443</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="ClientCertFile_Pres">
+        <textBox refId="ClientCertFile_Text">
+          <label>PEM client certificate file path</label>
+        </textBox>
+      </presentation>
+      <presentation id="ClientCertKeyFile_Pres">
+        <textBox refId="ClientCertKeyFile_Text">
+          <label>PEM client key file path</label>
         </textBox>
       </presentation>
 

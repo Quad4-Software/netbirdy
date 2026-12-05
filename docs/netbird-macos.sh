@@ -56,6 +56,8 @@ set -euo pipefail
 #
 NULL='__UNSET__'
 managementURL="$NULL"
+clientCertFile="$NULL"
+clientCertKeyFile="$NULL"
 preSharedKey="$NULL"                       # secret; redacted in log
 allowServerSSH="$NULL"
 allowRemoteJobs="$NULL"
@@ -232,6 +234,8 @@ main() {
   /bin/chmod 600 "$PLIST_PATH.tmp"
 
   is_set "$managementURL"             && emit_string  managementURL             "$managementURL"
+  is_set "$clientCertFile"            && emit_string  clientCertFile            "$clientCertFile"
+  is_set "$clientCertKeyFile"         && emit_string  clientCertKeyFile         "$clientCertKeyFile"
   is_set "$preSharedKey"              && emit_string  preSharedKey              "$preSharedKey"
   is_set "$allowServerSSH"            && emit_secure_bool allowServerSSH "$allowServerSSH" false
   is_set "$allowRemoteJobs"           && emit_secure_bool allowRemoteJobs "$allowRemoteJobs" false

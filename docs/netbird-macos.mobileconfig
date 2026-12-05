@@ -103,6 +103,10 @@
                                 <!-- ===== Identity / auth (strings) ===== -->
                                 <key>managementURL</key>
                                 <string>https://api.netbird.io:443</string>
+        <key>clientCertFile</key>
+        <string>/etc/netbird/client.pem</string>
+        <key>clientCertKeyFile</key>
+        <string>/etc/netbird/client.key</string>
 
                                 <!-- Pre-shared key: secret. Remove the entry entirely
                                      when not used; do NOT leave an empty string. -->

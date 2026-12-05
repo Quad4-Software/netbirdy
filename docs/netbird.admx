@@ -35,6 +35,32 @@
       </elements>
     </policy>
 
+    <policy name="ClientCertFile"
+            class="Machine"
+            displayName="$(string.ClientCertFile_Name)"
+            explainText="$(string.ClientCertFile_Help)"
+            key="Software\Policies\NetBirdy"
+            presentation="$(presentation.ClientCertFile_Pres)">
+      <parentCategory ref="NetBirdy" />
+      <supportedOn ref="SUPPORTED_NetBird_All" />
+      <elements>
+        <text id="ClientCertFile_Text" valueName="ClientCertFile" required="true" />
+      </elements>
+    </policy>
+
+    <policy name="ClientCertKeyFile"
+            class="Machine"
+            displayName="$(string.ClientCertKeyFile_Name)"
+            explainText="$(string.ClientCertKeyFile_Help)"
+            key="Software\Policies\NetBirdy"
+            presentation="$(presentation.ClientCertKeyFile_Pres)">
+      <parentCategory ref="NetBirdy" />
+      <supportedOn ref="SUPPORTED_NetBird_All" />
+      <elements>
+        <text id="ClientCertKeyFile_Text" valueName="ClientCertKeyFile" required="true" />
+      </elements>
+    </policy>
+
     <policy name="PreSharedKey"
             class="Machine"
             displayName="$(string.PreSharedKey_Name)"
