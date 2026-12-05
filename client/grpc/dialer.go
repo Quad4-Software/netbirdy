@@ -67,5 +67,6 @@ func CreateConnection(ctx context.Context, addr string, tlsEnabled bool, compone
 func clientTLSConfig(certPool *x509.CertPool) *tls.Config {
 	config := &tls.Config{RootCAs: certPool}
 	tlspolicy.ApplyClient(config)
+	tlspolicy.ApplyClientCertificate(config)
 	return config
 }

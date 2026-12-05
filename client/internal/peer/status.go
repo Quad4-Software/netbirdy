@@ -24,6 +24,7 @@ import (
 	"github.com/netbirdio/netbird/route"
 	"github.com/netbirdio/netbird/shared/management/domain"
 	relayClient "github.com/netbirdio/netbird/shared/relay/client"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 const eventQueueSize = 10
@@ -1679,6 +1680,12 @@ func (fs FullStatus) ToProto() *proto.FullStatus {
 	pbFullStatus.LocalPeerState.RosenpassPermissive = fs.RosenpassState.Permissive
 	pbFullStatus.LocalPeerState.RosenpassEnabled = fs.RosenpassState.Enabled
 	pbFullStatus.LazyConnectionEnabled = fs.LazyConnectionEnabled
+	if reloader := tlspolicy.ClientCertificateReloaderForProcess(); reloader != nil {
+		if leaf := reloader.Leaf(); leaf != nil {
+			pbFullStatus.ClientCertSubject = leaf.Subject.String()
+			pbFullStatus.ClientCertExpiry = leaf.NotAfter.Format(time.RFC3339)
+		}
+	}
 
 	pbFullStatus.LocalPeerState.Networks = maps.Keys(fs.LocalPeerState.Routes)
 

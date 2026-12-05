@@ -3,10 +3,18 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -22,6 +30,7 @@ import (
 	"github.com/netbirdio/netbird/shared/relay/auth/hmac"
 	"github.com/netbirdio/netbird/shared/relay/messages"
 	"github.com/netbirdio/netbird/util"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 
 	"github.com/netbirdio/netbird/relay/server"
 )
@@ -1075,4 +1084,159 @@ func TestClient_RequiredModeMatrix(t *testing.T) {
 	// Wrong hostname in the proof is refused once hostnames are listed.
 	// Wrong-hostname proofs are covered at the handshake level in relay/server tests: a real
 	// client always signs the hostname it dials.
+}
+
+func writeTLSPair(t *testing.T, dir string, cert tls.Certificate, name string) (string, string) {
+	t.Helper()
+	var certPEM []byte
+	for _, der := range cert.Certificate {
+		certPEM = append(certPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
+	}
+	keyDER, err := x509.MarshalECPrivateKey(cert.PrivateKey.(*ecdsa.PrivateKey))
+	require.NoError(t, err)
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	certFile := filepath.Join(dir, name+".pem")
+	keyFile := filepath.Join(dir, name+".key")
+	require.NoError(t, os.WriteFile(certFile, certPEM, 0o600))
+	require.NoError(t, os.WriteFile(keyFile, keyPEM, 0o600))
+	return certFile, keyFile
+}
+
+// TestClient_MTLSAndPeerAuthRequired runs a real relay server that both
+// verifies client certificates and requires peer-auth tokens, and connects a
+// real client presenting both. The client TLS trust root comes from
+// SSL_CERT_FILE, which TestMain points at the test CA before any TLS use.
+func TestClient_MTLSAndPeerAuthRequired(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	caCert, caKey := issueTestCA(t, dir)
+	serverCert := issueTestServerCert(t, caCert, caKey)
+	clientCert := issueTestClientCert(t, caCert, caKey, "agent")
+	certFile, keyFile := writeTLSPair(t, dir, clientCert, "agent")
+
+	reloader, err := tlspolicy.NewClientCertificateReloader(certFile, keyFile)
+	require.NoError(t, err)
+	tlspolicy.SetClientCertificateReloader(reloader)
+	t.Cleanup(func() { tlspolicy.SetClientCertificateReloader(nil) })
+
+	serverListenAddr := "127.0.0.1:51132"
+	mgmtPub, mgmtKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	keys, err := peerauth.NewEd25519Keys([]ed25519.PublicKey{mgmtPub})
+	require.NoError(t, err)
+
+	pool := x509.NewCertPool()
+	pool.AddCert(caCert)
+	tlsCfg := &tls.Config{
+		Certificates: []tls.Certificate{serverCert},
+		ClientAuth:   tls.RequireAndVerifyClientCert,
+		ClientCAs:    pool,
+		MinVersion:   tls.VersionTLS13,
+	}
+	serverCfg := newClientTestServerConfig(serverListenAddr)
+	serverCfg.TLSSupport = true
+	serverCfg.ExposedAddress = "rels://" + serverListenAddr
+	serverCfg.PeerAuth = server.PeerAuthConfig{
+		Keys:      keys,
+		Hostnames: []string{"127.0.0.1"},
+		Required:  true,
+	}
+	srv, err := server.NewServer(serverCfg)
+	require.NoError(t, err)
+	go func() {
+		_ = srv.Listen(server.ListenerConfig{Address: serverListenAddr, TLSConfig: tlsCfg})
+	}()
+	t.Cleanup(func() { _ = srv.Shutdown(ctx) })
+	require.Eventually(t, func() bool {
+		conn, err := net.Dial("tcp", serverListenAddr)
+		if err != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	}, 5*time.Second, 20*time.Millisecond, "relay must start listening")
+
+	wgKey, err := wgtypes.GenerateKey()
+	require.NoError(t, err)
+	authPub, authPriv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	token, err := peerauth.IssueEd25519Token(mgmtKey, peerauth.Token{
+		Expiry:  time.Now().Add(time.Hour),
+		WGPub:   wgKey.PublicKey(),
+		AuthPub: authPub,
+	})
+	require.NoError(t, err)
+	store := &hmac.TokenStore{}
+	require.NoError(t, store.UpdateAuthToken(token))
+
+	c := NewClient(serverCfg.ExposedAddress, store, wgKey.PublicKey().String(), iface.DefaultMTU)
+	c.authKey = authPriv
+	require.NoError(t, c.Connect(ctx), "a client with a certificate and a valid token must connect")
+	_ = c.Close()
+
+	// Without the process-wide certificate the same token cannot even pass TLS.
+	tlspolicy.SetClientCertificateReloader(nil)
+	bare := NewClient(serverCfg.ExposedAddress, store, wgKey.PublicKey().String(), iface.DefaultMTU)
+	bare.authKey = authPriv
+	require.Error(t, bare.Connect(ctx), "without a client certificate the TLS handshake must fail")
+}
+
+func issueTestCA(t *testing.T, dir string) (*x509.Certificate, *ecdsa.PrivateKey) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	tmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "test-ca"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		IsCA:                  true,
+		KeyUsage:              x509.KeyUsageCertSign,
+		BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	require.NoError(t, err)
+	cert, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
+	caFile := filepath.Join(dir, "ca.pem")
+	require.NoError(t, os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600))
+	os.Setenv("SSL_CERT_FILE", caFile) //nolint:errcheck
+	return cert, key
+}
+
+func issueTestServerCert(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(2),
+		Subject:      pkix.Name{CommonName: "127.0.0.1"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca, &key.PublicKey, caKey)
+	require.NoError(t, err)
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func issueTestClientCert(t *testing.T, ca *x509.Certificate, caKey *ecdsa.PrivateKey, cn string) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(3),
+		Subject:      pkix.Name{CommonName: cn},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca, &key.PublicKey, caKey)
+	require.NoError(t, err)
+	leaf, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}
 }

@@ -29,6 +29,8 @@ var allKeys = []string{
 	KeyRosenpassEnabled,
 	KeyRosenpassPermissive,
 	KeyWireguardPort,
+	KeyClientCertFile,
+	KeyClientCertKeyFile,
 	KeyEnableLocalMetrics,
 	KeyLocalMetricsAddress,
 	KeySplitTunnelMode,

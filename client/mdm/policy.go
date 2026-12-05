@@ -52,6 +52,12 @@ const (
 	KeyRosenpassEnabled    = "rosenpassEnabled"
 	KeyRosenpassPermissive = "rosenpassPermissive"
 	KeyWireguardPort       = "wireguardPort"
+	// KeyClientCertFile and KeyClientCertKeyFile point the daemon at the PEM
+	// client certificate and key it presents to Relay, Signal, and Management
+	// when the server verifies client certificates. Daemon-only: never read
+	// from the profile config or an RPC, the key file must stay root-owned.
+	KeyClientCertFile      = "clientCertFile"
+	KeyClientCertKeyFile   = "clientCertKeyFile"
 	KeyEnableLocalMetrics  = "enableLocalMetrics"
 	KeyLocalMetricsAddress = "localMetricsAddress"
 

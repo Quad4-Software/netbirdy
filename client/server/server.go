@@ -27,6 +27,7 @@ import (
 	"github.com/netbirdio/netbird/client/internal/ipcauth"
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/netbirdio/netbird/client/internal/clientcert"
 	"github.com/netbirdio/netbird/client/internal/localmetrics"
 	"github.com/netbirdio/netbird/client/internal/profilemanager"
 	sleephandler "github.com/netbirdio/netbird/client/internal/sleep/handler"
@@ -298,6 +299,12 @@ func (s *Server) Start() error {
 	if s.mdmTicker == nil {
 		s.mdmTicker = mdm.NewTicker(mdm.DefaultReloadInterval, s.mdmLoader)
 		go s.mdmTicker.Run(s.rootCtx, s.onMDMPolicyChange)
+	}
+
+	// Client certificate authentication is a daemon-side configuration: the
+	// paths come from MDM or the environment, never from RPC input.
+	if err := clientcert.Configure(s.mdmLoader.Load()); err != nil {
+		log.Errorf("client certificate configuration unusable: %v", err)
 	}
 
 	// if current state contains any error, return it

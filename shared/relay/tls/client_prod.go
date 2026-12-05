@@ -24,5 +24,6 @@ func ClientQUICTLSConfig() *tls.Config {
 		RootCAs:    certPool,
 	}
 	tlspolicy.ApplyClient(config)
+	tlspolicy.ApplyClientCertificate(config)
 	return config
 }

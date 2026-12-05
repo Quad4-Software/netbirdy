@@ -2603,8 +2603,13 @@ type FullStatus struct {
 	// of polling on every status snapshot.
 	NetworksRevision uint64          `protobuf:"varint,11,opt,name=networksRevision,proto3" json:"networksRevision,omitempty"`
 	VncServerState   *VNCServerState `protobuf:"bytes,12,opt,name=vncServerState,proto3" json:"vncServerState,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// clientCertSubject and clientCertExpiry describe the TLS client
+	// certificate the daemon presents when servers verify one. Empty when no
+	// certificate is configured.
+	ClientCertSubject string `protobuf:"bytes,13,opt,name=clientCertSubject,proto3" json:"clientCertSubject,omitempty"`
+	ClientCertExpiry  string `protobuf:"bytes,14,opt,name=clientCertExpiry,proto3" json:"clientCertExpiry,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *FullStatus) Reset() {
@@ -2720,6 +2725,20 @@ func (x *FullStatus) GetVncServerState() *VNCServerState {
 		return x.VncServerState
 	}
 	return nil
+}
+
+func (x *FullStatus) GetClientCertSubject() string {
+	if x != nil {
+		return x.ClientCertSubject
+	}
+	return ""
+}
+
+func (x *FullStatus) GetClientCertExpiry() string {
+	if x != nil {
+		return x.ClientCertExpiry
+	}
+	return ""
 }
 
 // Networks
@@ -8037,7 +8056,7 @@ const file_daemon_proto_rawDesc = "" +
 	"\tinitiator\x18\x05 \x01(\tR\tinitiator\"^\n" +
 	"\x0eVNCServerState\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x122\n" +
-	"\bsessions\x18\x02 \x03(\v2\x16.daemon.VNCSessionInfoR\bsessions\"\x9f\x05\n" +
+	"\bsessions\x18\x02 \x03(\v2\x16.daemon.VNCSessionInfoR\bsessions\"\xf9\x05\n" +
 	"\n" +
 	"FullStatus\x12A\n" +
 	"\x0fmanagementState\x18\x01 \x01(\v2\x17.daemon.ManagementStateR\x0fmanagementState\x125\n" +
@@ -8053,7 +8072,9 @@ const file_daemon_proto_rawDesc = "" +
 	"\x0esshServerState\x18\n" +
 	" \x01(\v2\x16.daemon.SSHServerStateR\x0esshServerState\x12*\n" +
 	"\x10networksRevision\x18\v \x01(\x04R\x10networksRevision\x12>\n" +
-	"\x0evncServerState\x18\f \x01(\v2\x16.daemon.VNCServerStateR\x0evncServerState\"\x15\n" +
+	"\x0evncServerState\x18\f \x01(\v2\x16.daemon.VNCServerStateR\x0evncServerState\x12,\n" +
+	"\x11clientCertSubject\x18\r \x01(\tR\x11clientCertSubject\x12*\n" +
+	"\x10clientCertExpiry\x18\x0e \x01(\tR\x10clientCertExpiry\"\x15\n" +
 	"\x13ListNetworksRequest\"?\n" +
 	"\x14ListNetworksResponse\x12'\n" +
 	"\x06routes\x18\x01 \x03(\v2\x0f.daemon.NetworkR\x06routes\"a\n" +

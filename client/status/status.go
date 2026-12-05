@@ -22,6 +22,7 @@ import (
 	probeRelay "github.com/netbirdio/netbird/client/internal/relay"
 	"github.com/netbirdio/netbird/client/proto"
 	"github.com/netbirdio/netbird/shared/management/domain"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 	"github.com/netbirdio/netbird/version"
 )
 
@@ -173,6 +174,8 @@ type OutputOverview struct {
 	NSServerGroups        []NsServerGroupStateOutput `json:"dnsServers" yaml:"dnsServers"`
 	Events                []SystemEventOutput        `json:"events" yaml:"events"`
 	LazyConnectionEnabled bool                       `json:"lazyConnectionEnabled" yaml:"lazyConnectionEnabled"`
+	ClientCertSubject     string                     `json:"clientCertSubject,omitempty" yaml:"clientCertSubject,omitempty"`
+	ClientCertExpiry      string                     `json:"clientCertExpiry,omitempty" yaml:"clientCertExpiry,omitempty"`
 	ProfileName           string                     `json:"profileName" yaml:"profileName"`
 	SSHServerState        SSHServerStateOutput       `json:"sshServer" yaml:"sshServer"`
 	VNCServerState        VNCServerStateOutput       `json:"vncServer" yaml:"vncServer"`
@@ -224,6 +227,8 @@ func ConvertToStatusOutputOverview(pbFullStatus *proto.FullStatus, opts ConvertO
 		NSServerGroups:        mapNSGroups(pbFullStatus.GetDnsServers()),
 		Events:                mapEvents(pbFullStatus.GetEvents()),
 		LazyConnectionEnabled: pbFullStatus.GetLazyConnectionEnabled(),
+		ClientCertSubject:     pbFullStatus.GetClientCertSubject(),
+		ClientCertExpiry:      pbFullStatus.GetClientCertExpiry(),
 		ProfileName:           opts.ProfileName,
 		SSHServerState:        sshServerOverview,
 		VNCServerState:        vncServerOverview,
@@ -487,6 +492,11 @@ func (o *OutputOverview) GeneralSummary(showURL bool, showRelays bool, showNameS
 
 	peersCountString := fmt.Sprintf("%d/%d Connected", o.Peers.Connected, o.Peers.Total)
 
+	clientCertLine := ""
+	if o.ClientCertSubject != "" {
+		clientCertLine = fmt.Sprintf("Client certificate: %s (expires %s)\n", o.ClientCertSubject, o.ClientCertExpiry)
+	}
+
 	var sessionExpiryString string
 	if o.SessionExpiresAt != nil && !o.SessionExpiresAt.IsZero() {
 		sessionExpiryString = fmt.Sprintf(
@@ -519,6 +529,7 @@ func (o *OutputOverview) GeneralSummary(showURL bool, showRelays bool, showNameS
 			"Wireguard port: %s\n"+
 			"Quantum resistance: %s\n"+
 			"Lazy connection: %s\n"+
+			"%s"+
 			"SSH Server: %s\n"+
 			"VNC Server: %s\n"+
 			"Networks: %s\n"+
@@ -539,6 +550,7 @@ func (o *OutputOverview) GeneralSummary(showURL bool, showRelays bool, showNameS
 		wgPortString,
 		rosenpassEnabledStatus,
 		lazyConnectionEnabledStatus,
+		clientCertLine,
 		sshServerStatus,
 		vncServerStatus,
 		networks,
@@ -758,6 +770,12 @@ func ToProtoFullStatus(fullStatus peer.FullStatus) *proto.FullStatus {
 	pbFullStatus.LocalPeerState.RosenpassEnabled = fullStatus.RosenpassState.Enabled
 	pbFullStatus.LocalPeerState.Networks = maps.Keys(fullStatus.LocalPeerState.Routes)
 	pbFullStatus.LazyConnectionEnabled = fullStatus.LazyConnectionEnabled
+	if reloader := tlspolicy.ClientCertificateReloaderForProcess(); reloader != nil {
+		if leaf := reloader.Leaf(); leaf != nil {
+			pbFullStatus.ClientCertSubject = leaf.Subject.String()
+			pbFullStatus.ClientCertExpiry = leaf.NotAfter.Format(time.RFC3339)
+		}
+	}
 
 	for _, peerState := range fullStatus.Peers {
 		pbPeerState := &proto.PeerState{

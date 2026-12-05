@@ -137,5 +137,6 @@ func clientTLSConfig(certPool *x509.CertPool, serverName string) *tls.Config {
 		ServerName: serverName,
 	}
 	tlspolicy.ApplyClient(config)
+	tlspolicy.ApplyClientCertificate(config)
 	return config
 }

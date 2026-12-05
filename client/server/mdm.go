@@ -10,6 +10,7 @@ import (
 	gstatus "google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/netbirdio/netbird/client/internal/clientcert"
 	"github.com/netbirdio/netbird/client/mdm"
 	"github.com/netbirdio/netbird/client/proto"
 )
@@ -29,6 +30,9 @@ import (
 // The callback runs in the ticker's own goroutine. Ticker has already
 // logged the per-key diff before invoking this hook.
 func (s *Server) onMDMPolicyChange(_, _ *mdm.Policy) error {
+	if err := clientcert.Configure(s.mdmLoader.Load()); err != nil {
+		log.Errorf("client certificate configuration unusable after policy change: %v", err)
+	}
 	log.Warn("MDM policy changed; restarting engine to apply new configuration")
 
 	// Hold s.mutex for the entire restart sequence (cancel + quiescence
