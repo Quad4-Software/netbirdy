@@ -185,7 +185,7 @@ func TestVerifyRejectsNonEd25519(t *testing.T) {
 func TestVerifyRejectsChainOfTwo(t *testing.T) {
 	f := newFixture(t, 48*time.Hour)
 	cert := buildValid(t, f)
-	raw := append(cert.Certificate, cert.Certificate[0])
+	raw := [][]byte{cert.Certificate[0], cert.Certificate[0]}
 	require.ErrorIs(t, VerifyPeerCertificate(raw, f.keys, time.Now()), ErrChainLength)
 }
 
