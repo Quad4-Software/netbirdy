@@ -114,6 +114,7 @@ func fullSetConfigRequest() *proto.SetConfigRequest {
 		WireguardPort:                 &i,
 		RosenpassEnabled:              &b,
 		RosenpassPermissive:           &b,
+		PqPskMode:                    &s,
 		DisableClientRoutes:           &b,
 		DisableServerRoutes:           &b,
 		ServerSSHAllowed:              &b,

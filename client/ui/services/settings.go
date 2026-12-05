@@ -97,6 +97,7 @@ type SetConfigParams struct {
 	DisableVNCApproval            *bool   `json:"disableVncApproval,omitempty"`
 	RosenpassEnabled              *bool   `json:"rosenpassEnabled,omitempty"`
 	RosenpassPermissive           *bool   `json:"rosenpassPermissive,omitempty"`
+	PQPSKMode                     *string `json:"pqPskMode,omitempty"`
 	DisableNotifications          *bool   `json:"disableNotifications,omitempty"`
 	BlockInbound                  *bool   `json:"blockInbound,omitempty"`
 	NetworkMonitor                *bool   `json:"networkMonitor,omitempty"`
@@ -210,6 +211,7 @@ func (s *Settings) setConfig(ctx context.Context, p SetConfigParams) (SaveOutcom
 		ServerVNCAllowed:              p.ServerVNCAllowed,
 		DisableVNCApproval:            p.DisableVNCApproval,
 		RosenpassEnabled:              p.RosenpassEnabled,
+		PqPskMode:                    p.PQPSKMode,
 		RosenpassPermissive:           p.RosenpassPermissive,
 		DisableNotifications:          p.DisableNotifications,
 		BlockInbound:                  p.BlockInbound,
@@ -420,6 +422,7 @@ var mdmRequestFields = map[string]func(*proto.SetConfigRequest){
 	mdm.KeyPreSharedKey:                  func(r *proto.SetConfigRequest) { r.OptionalPreSharedKey = nil },
 	mdm.KeyWireguardPort:                 func(r *proto.SetConfigRequest) { r.WireguardPort = nil },
 	mdm.KeyRosenpassEnabled:              func(r *proto.SetConfigRequest) { r.RosenpassEnabled = nil },
+	mdm.KeyPQPSKMode:                     func(r *proto.SetConfigRequest) { r.PqPskMode = nil },
 	mdm.KeyRosenpassPermissive:           func(r *proto.SetConfigRequest) { r.RosenpassPermissive = nil },
 	mdm.KeyDisableClientRoutes:           func(r *proto.SetConfigRequest) { r.DisableClientRoutes = nil },
 	mdm.KeyDisableServerRoutes:           func(r *proto.SetConfigRequest) { r.DisableServerRoutes = nil },
