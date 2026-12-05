@@ -458,25 +458,6 @@ func MarshalTransportMsg(version ProtocolVersion, peerID PeerID, payload []byte)
 	return msg, nil
 }
 
-// AppendTransportMsg appends a transport message to buf and returns the
-// extended slice, so hot paths can reuse a buffer instead of allocating one
-// per packet.
-func AppendTransportMsg(buf []byte, version ProtocolVersion, peerID PeerID, payload []byte) []byte {
-	base := len(buf)
-	need := headerTotalSizeTransport + len(payload)
-	if cap(buf)-base < need {
-		grown := make([]byte, base+need)
-		copy(grown, buf)
-		buf = grown
-	}
-	msg := buf[:base+need]
-	msg[base] = byte(version)
-	msg[base+1] = byte(MsgTypeTransport)
-	copy(msg[base+sizeOfProtoHeader:], peerID[:])
-	copy(msg[base+sizeOfProtoHeader+peerIDSize:], payload)
-	return msg
-}
-
 // UnmarshalTransportMsg extracts the peerID and the payload from the transport message.
 func UnmarshalTransportMsg(buf []byte) (*PeerID, []byte, error) {
 	if len(buf) < headerTotalSizeTransport {
