@@ -69,6 +69,12 @@ services:
     - NB_EXPOSED_ADDRESS=$NETBIRD_RELAY_ENDPOINT
     # todo: change to a secure secret
     - NB_AUTH_SECRET=$NETBIRD_RELAY_AUTH_SECRET
+    # Peer auth rollout, see docs/access-control.md. List the Management public
+    # key first, then switch NB_PEER_AUTH_REQUIRED=true on the flag day and
+    # drop NB_AUTH_SECRET.
+    # - NB_PEER_AUTH_PUBLIC_KEYS=$NETBIRD_PEER_AUTH_PUBLIC_KEY
+    # - NB_PEER_AUTH_HOSTNAMES=$NETBIRD_RELAY_DOMAIN
+    # - NB_PEER_AUTH_REQUIRED=false
     ports:
       - $NETBIRD_RELAY_PORT:$NETBIRD_RELAY_PORT
 
