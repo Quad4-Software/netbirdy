@@ -89,3 +89,18 @@ go test -run '^$' -bench BenchmarkWriteTo -benchmem -count 10 ./shared/relay/cli
 
 Compare before and after a change with benchstat (`go install
 golang.org/x/perf/cmd/benchstat@latest`) and keep only diffs with p < 0.05.
+
+## Post-quantum PSK exchange cost
+
+`BenchmarkExchange` in `client/internal/pqpsk` measures the full built-in
+ML-KEM-1024 exchange: encapsulation key generation, encapsulation,
+decapsulation, and the HKDF-SHA-512 pre-shared key derivation. On an AMD
+Ryzen-class machine one exchange costs about 375 microseconds and 35 KiB
+in 71 allocations. The exchange runs once per peer connection setup, so it
+is invisible next to the ICE and signaling round trips around it.
+
+Re-run with:
+
+```sh
+go test ./client/internal/pqpsk/ -run xxx -bench . -benchtime 100x
+```
