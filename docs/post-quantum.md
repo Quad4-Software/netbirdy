@@ -44,7 +44,7 @@ protects the tunnel if the other falls.
    the mismatch before either side programs the key, and before the WireGuard
    handshake would silently die.
 
-A full exchange costs about 290 microseconds once per connection setup, so it
+A full exchange costs about 375 microseconds once per connection setup, so it
 is negligible next to the ICE handshake it rides on. A fresh key pair is
 generated for every exchange, and the decapsulation key and shared secret are
 zeroized after use.
@@ -84,9 +84,11 @@ a later release once fleet telemetry shows built-in coverage.
 ## Implementation status
 
 The cryptographic core lives in `client/internal/pqpsk` with full unit and
-fuzz coverage, and the wire format is in place: `PQPSKConfig` rides in the
-Signal body as an optional field old clients ignore, so there is no flag day.
-The connection state machine integration, configuration plumbing, and status
+fuzz coverage, and the wire path is in place end to end: `PQPSKConfig` rides
+in the Signal body as an optional field old clients ignore, the handshaker
+message type carries it, and the engine parses it back out, so there is no
+flag day. The connection state machine that drives the exchange, the
+configuration plumbing (`--pq-psk`, MDM, daemon IPC), and the status
 reporting are tracked as remaining work. This document describes the agreed
 design; the deviations section will record anything the state machine forces
 when the integration lands.
