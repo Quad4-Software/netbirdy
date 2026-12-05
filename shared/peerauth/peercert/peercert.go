@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 
+	log "github.com/sirupsen/logrus"
+
 	"github.com/netbirdio/netbird/shared/peerauth"
 )
 
@@ -49,11 +51,13 @@ var (
 // Provider builds and caches the self-signed peer-auth certificate a client
 // presents when a server asks for one. It is safe for concurrent use.
 type Provider struct {
-	mu      sync.Mutex
-	authKey ed25519.PrivateKey
-	token   []byte
-	cert    *tls.Certificate
-	expiry  time.Time
+	mu            sync.Mutex
+	authKey       ed25519.PrivateKey
+	token         []byte
+	cert          *tls.Certificate
+	expiry        time.Time
+	presentedYet  bool
+	noTokenWarned bool
 }
 
 // Update stores the token and key the provider certifies. The certificate is
@@ -87,20 +91,32 @@ func (p *Provider) Clear() {
 
 // GetClientCertificate implements tls.Config.GetClientCertificate. With no
 // material it returns an empty certificate, which the TLS stack reads as the
-// client having no certificate to present, exactly like a legacy agent.
+// client having no certificate to present, exactly like a legacy agent. A
+// certificate generation failure falls back the same way: the server decides
+// whether to accept the connection, and the agent never fails the handshake
+// over its own certificate machinery.
 func (p *Provider) GetClientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.authKey == nil || len(p.token) == 0 {
+		if !p.noTokenWarned {
+			p.noTokenWarned = true
+			log.Warnf("server requested a client certificate but no peer auth token is available yet, connecting without one")
+		}
 		return &tls.Certificate{}, nil
 	}
 	if p.cert == nil || time.Until(p.expiry) < renewAhead {
 		cert, expiry, err := buildCertificate(p.authKey, p.token, time.Now())
 		if err != nil {
-			return nil, err
+			log.Errorf("failed to generate the peer auth certificate, connecting without one: %v", err)
+			return &tls.Certificate{}, nil
 		}
 		p.cert = cert
 		p.expiry = expiry
+	}
+	if !p.presentedYet {
+		p.presentedYet = true
+		log.Infof("presenting the peer auth certificate to the server")
 	}
 	return p.cert, nil
 }
