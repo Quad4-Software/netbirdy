@@ -167,7 +167,7 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.TlsKeyFile, "tls-key-file", "k", "", "")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.MinTLSVersion, "min-tls-version", "1.3", "Minimum TLS version for terminated TLS listeners: 1.2 or 1.3")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.ClientCAFile, "client-ca-file", "", "PEM bundle of CAs allowed to sign client certificates")
-	rootCmd.PersistentFlags().StringVar(&cobraConfig.ClientCertMode, "client-cert-mode", "off", "client certificate verification: off, request, or require")
+	rootCmd.PersistentFlags().StringVar(&cobraConfig.ClientCertMode, "client-cert-mode", "off", "client certificate verification: off, request, require, peer-auth, or peer-auth-or-ca")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.ClientCRLFile, "client-crl-file", "", "optional PEM or DER CRL; revoked client certificates are refused")
 	rootCmd.PersistentFlags().StringVar(&cobraConfig.TLSProfile, "tls-profile", "modern", "TLS key-exchange profile for terminated listeners: modern or strict")
 	rootCmd.PersistentFlags().StringVarP(&cobraConfig.AuthSecret, "auth-secret", "s", "", "secret Management signs legacy relay tokens with; required unless --peer-auth-required is set, and not allowed with it")
@@ -499,10 +499,15 @@ func applyRelayTLSPolicy(cfg *Config, tlsCfg *tls.Config) (*tls.Config, bool, er
 	if err != nil {
 		return nil, false, err
 	}
+	keys, err := peerAuthTokenKeys(cfg)
+	if err != nil {
+		return nil, false, err
+	}
 	if _, err := tlspolicy.ConfigureClientAuth(tlsCfg, tlspolicy.ClientCertOptions{
-		CAFile:  cfg.ClientCAFile,
-		CRLFile: cfg.ClientCRLFile,
-		Mode:    mode,
+		CAFile:       cfg.ClientCAFile,
+		CRLFile:      cfg.ClientCRLFile,
+		Mode:         mode,
+		PeerAuthKeys: keys,
 	}); err != nil {
 		return nil, false, err
 	}

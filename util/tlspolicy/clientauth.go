@@ -12,6 +12,9 @@ import (
 	"time"
 
 	log "github.com/sirupsen/logrus"
+
+	"github.com/netbirdio/netbird/shared/peerauth"
+	"github.com/netbirdio/netbird/shared/peerauth/peercert"
 )
 
 // ClientCertMode selects how a server treats client certificates.
@@ -24,6 +27,12 @@ const (
 	ClientCertRequest ClientCertMode = "request"
 	// ClientCertRequire refuses clients without a valid certificate.
 	ClientCertRequire ClientCertMode = "require"
+	// ClientCertPeerAuth requires a self-signed peer-auth certificate: no CA,
+	// the Management-signed token inside the certificate authenticates the peer.
+	ClientCertPeerAuth ClientCertMode = "peer-auth"
+	// ClientCertPeerAuthOrCA requires a client certificate that is either a
+	// valid peer-auth certificate or signed by the configured CA.
+	ClientCertPeerAuthOrCA ClientCertMode = "peer-auth-or-ca"
 )
 
 // ParseClientCertMode parses the user-facing client certificate mode.
@@ -35,8 +44,12 @@ func ParseClientCertMode(value string) (ClientCertMode, error) {
 		return ClientCertRequest, nil
 	case ClientCertRequire:
 		return ClientCertRequire, nil
+	case ClientCertPeerAuth:
+		return ClientCertPeerAuth, nil
+	case ClientCertPeerAuthOrCA:
+		return ClientCertPeerAuthOrCA, nil
 	default:
-		return "", fmt.Errorf("invalid client certificate mode %q: must be off, request, or require", value)
+		return "", fmt.Errorf("invalid client certificate mode %q: must be off, request, require, peer-auth, or peer-auth-or-ca", value)
 	}
 }
 
@@ -46,8 +59,12 @@ type ClientCertOptions struct {
 	CAFile string
 	// CRLFile is an optional PEM or DER CRL; revoked certificates are refused.
 	CRLFile string
-	// Mode selects off, request, or require.
+	// Mode selects off, request, require, peer-auth, or peer-auth-or-ca.
 	Mode ClientCertMode
+	// PeerAuthKeys are the Management token keys peer-auth certificates are
+	// verified with. Modes peer-auth and peer-auth-or-ca refuse to configure
+	// without them.
+	PeerAuthKeys peerauth.TokenKeys
 }
 
 // ClientCertWatcher watches the CA and CRL files and reloads them when their
@@ -68,8 +85,9 @@ type ClientCertWatcher struct {
 
 // ConfigureClientAuth arranges client certificate verification on cfg through
 // GetConfigForClient. It refuses to start in require mode when the CA file or
-// a configured CRL cannot be read. In request mode a bad file is logged and
-// client verification stays inactive until the file becomes readable.
+// a configured CRL cannot be read, and refuses every peer-auth mode without
+// valid Management token keys. Session tickets are disabled on client-auth
+// listeners so verification cannot be skipped by resuming a session.
 func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWatcher, error) {
 	mode := opts.Mode
 	if mode == "" {
@@ -78,57 +96,135 @@ func ConfigureClientAuth(cfg *tls.Config, opts ClientCertOptions) (*ClientCertWa
 	if mode == ClientCertOff {
 		return nil, nil //nolint:nilnil // off: no watcher needed
 	}
-	if opts.CAFile == "" {
-		return nil, fmt.Errorf("client certificate mode %s requires a CA file", mode)
-	}
 
-	w := &ClientCertWatcher{caFile: opts.CAFile, crlFile: opts.CRLFile, mode: mode}
-	if err := w.reload(); err != nil {
-		if mode == ClientCertRequire {
-			return nil, fmt.Errorf("client CA configuration: %w", err)
+	peerAuth := mode == ClientCertPeerAuth || mode == ClientCertPeerAuthOrCA
+	if peerAuth {
+		if err := opts.PeerAuthKeys.Validate(); err != nil {
+			return nil, fmt.Errorf("client certificate mode %s requires valid Management public keys (--peer-auth-public-keys): %w", mode, err)
 		}
-		log.Errorf("client CA configuration not usable yet: %v", err)
+	}
+	if mode == ClientCertRequest || mode == ClientCertRequire {
+		if opts.CAFile == "" {
+			return nil, fmt.Errorf("client certificate mode %s requires a CA file", mode)
+		}
 	}
 
+	var w *ClientCertWatcher
+	if opts.CAFile != "" {
+		w = &ClientCertWatcher{caFile: opts.CAFile, crlFile: opts.CRLFile, mode: mode}
+		if err := w.reload(); err != nil {
+			if mode == ClientCertRequire {
+				return nil, fmt.Errorf("client CA configuration: %w", err)
+			}
+			log.Errorf("client CA configuration not usable yet: %v", err)
+		}
+	}
+
+	keys := opts.PeerAuthKeys
 	base := cfg
 	cfg.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
-		w.maybeReload()
-		w.mu.Lock()
-		defer w.mu.Unlock()
-		if !w.loaded {
-			if w.mode == ClientCertRequire {
-				return nil, fmt.Errorf("client CA configuration is not usable")
-			}
-			return nil, nil //nolint:nilnil // request mode: serve without client verification
+		if w != nil {
+			w.maybeReload()
 		}
 		clone := base.Clone()
 		clone.GetConfigForClient = nil
-		clone.ClientCAs = w.pool
-		clone.ClientAuth = tls.VerifyClientCertIfGiven
-		if w.mode == ClientCertRequire {
-			clone.ClientAuth = tls.RequireAndVerifyClientCert
-		}
-		serials := w.serials
-		clone.VerifyPeerCertificate = func(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error {
-			return verifyClientCertificate(rawCerts, serials)
+		clone.SessionTicketsDisabled = true
+
+		switch mode {
+		case ClientCertRequest, ClientCertRequire:
+			if w == nil || !w.isLoaded() {
+				if mode == ClientCertRequire {
+					return nil, fmt.Errorf("client CA configuration is not usable")
+				}
+				return nil, nil //nolint:nilnil // request mode: serve without client verification
+			}
+			clone.ClientCAs = w.certPool()
+			clone.ClientAuth = tls.VerifyClientCertIfGiven
+			if mode == ClientCertRequire {
+				clone.ClientAuth = tls.RequireAndVerifyClientCert
+			}
+			clone.VerifyConnection = func(cs tls.ConnectionState) error {
+				return verifyCAClientCertificates(cs.PeerCertificates, w.revokedSerials())
+			}
+		case ClientCertPeerAuth:
+			clone.ClientAuth = tls.RequireAnyClientCert
+			clone.VerifyConnection = func(cs tls.ConnectionState) error {
+				return verifyPeerAuthCertificates(cs.PeerCertificates, keys)
+			}
+		case ClientCertPeerAuthOrCA:
+			clone.ClientAuth = tls.RequireAnyClientCert
+			if w != nil && w.isLoaded() {
+				clone.ClientCAs = w.certPool()
+			}
+			clone.VerifyConnection = func(cs tls.ConnectionState) error {
+				var pool *x509.CertPool
+				var serials map[string]struct{}
+				if w != nil && w.isLoaded() {
+					pool = w.certPool()
+					serials = w.revokedSerials()
+				}
+				return verifyPeerAuthOrCA(cs.PeerCertificates, keys, pool, serials)
+			}
 		}
 		return clone, nil
 	}
 	return w, nil
 }
 
-// verifyClientCertificate applies the checks the standard verification does
-// not cover: weak keys, SHA-1 signatures, and revocation. Expiry, validity
-// window, chain, and ExtKeyUsageClientAuth are already enforced by the TLS
-// stack before this callback runs.
-func verifyClientCertificate(rawCerts [][]byte, revoked map[string]struct{}) error {
-	if len(rawCerts) == 0 {
+// verifyPeerAuthCertificates authenticates the presented chain as a peer-auth
+// certificate: exactly one self-signed Ed25519 certificate with a valid token.
+func verifyPeerAuthCertificates(chain []*x509.Certificate, keys peerauth.TokenKeys) error {
+	raw := make([][]byte, len(chain))
+	for i, c := range chain {
+		raw[i] = c.Raw
+	}
+	return peercert.VerifyPeerCertificate(raw, keys, time.Now())
+}
+
+// verifyPeerAuthOrCA accepts a chain that is either a valid peer-auth
+// certificate or a valid CA-signed client certificate.
+func verifyPeerAuthOrCA(chain []*x509.Certificate, keys peerauth.TokenKeys, pool *x509.CertPool, revoked map[string]struct{}) error {
+	if err := verifyPeerAuthCertificates(chain, keys); err == nil {
 		return nil
 	}
-	leaf, err := x509.ParseCertificate(rawCerts[0])
-	if err != nil {
-		return fmt.Errorf("parse client certificate: %w", err)
+	if pool == nil {
+		return fmt.Errorf("client certificate is neither a valid peer auth certificate nor CA-signed")
 	}
+	if err := verifyChainAgainstCA(chain, pool); err != nil {
+		return fmt.Errorf("client certificate is neither a valid peer auth certificate nor CA-signed: %w", err)
+	}
+	return verifyCAClientCertificates(chain, revoked)
+}
+
+// verifyChainAgainstCA validates the chain the way the TLS stack would,
+// because RequireAnyClientCert does no chain verification itself.
+func verifyChainAgainstCA(chain []*x509.Certificate, pool *x509.CertPool) error {
+	if len(chain) == 0 {
+		return fmt.Errorf("client presented no certificate")
+	}
+	intermediates := x509.NewCertPool()
+	for _, c := range chain[1:] {
+		intermediates.AddCert(c)
+	}
+	if _, err := chain[0].Verify(x509.VerifyOptions{
+		Roots:         pool,
+		Intermediates: intermediates,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}); err != nil {
+		return fmt.Errorf("verify client certificate chain: %w", err)
+	}
+	return nil
+}
+
+// verifyCAClientCertificates applies the checks the standard verification
+// does not cover: weak keys, SHA-1 signatures, and revocation. Expiry,
+// validity window, chain, and ExtKeyUsageClientAuth are enforced by the TLS
+// stack or by verifyChainAgainstCA before this runs.
+func verifyCAClientCertificates(chain []*x509.Certificate, revoked map[string]struct{}) error {
+	if len(chain) == 0 {
+		return nil
+	}
+	leaf := chain[0]
 	if err := CheckCertificateStrength(leaf); err != nil {
 		return err
 	}
@@ -155,6 +251,27 @@ func CheckCertificateStrength(cert *x509.Certificate) error {
 		return fmt.Errorf("client certificate uses a SHA-1 signature")
 	}
 	return nil
+}
+
+// isLoaded reports whether the watcher holds a usable configuration.
+func (w *ClientCertWatcher) isLoaded() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.loaded
+}
+
+// certPool returns the current CA pool.
+func (w *ClientCertWatcher) certPool() *x509.CertPool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.pool
+}
+
+// revokedSerials returns the current revoked serial set.
+func (w *ClientCertWatcher) revokedSerials() map[string]struct{} {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.serials
 }
 
 // maybeReload reloads when a file mtime changed since the last load.
