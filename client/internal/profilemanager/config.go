@@ -1012,6 +1012,16 @@ func (config *Config) applyMDMPolicy(policy *mdm.Policy) {
 	applyMDMBool(policy, mdm.KeyDisableAutoConnect, func(v bool) { config.DisableAutoConnect = v })
 	applyMDMBool(policy, mdm.KeyRosenpassEnabled, func(v bool) { config.RosenpassEnabled = v })
 	applyMDMBool(policy, mdm.KeyRosenpassPermissive, func(v bool) { config.RosenpassPermissive = v })
+
+	if v, ok := policy.GetString(mdm.KeyPQPSKMode); ok {
+		switch v {
+		case "auto", "off", "require":
+			config.PQPSKMode = v
+			logMDMApplied(mdm.KeyPQPSKMode, v)
+		default:
+			log.Errorf("ignoring MDM %s value %q: must be auto, off, or require", mdm.KeyPQPSKMode, v)
+		}
+	}
 	applyMDMBool(policy, mdm.KeyEnableLocalMetrics, func(v bool) { config.LocalMetricsEnabled = v })
 
 	if v, ok := policy.GetString(mdm.KeyLocalMetricsAddress); ok {

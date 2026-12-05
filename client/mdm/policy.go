@@ -51,6 +51,9 @@ const (
 	KeyPreSharedKey        = "preSharedKey"
 	KeyRosenpassEnabled    = "rosenpassEnabled"
 	KeyRosenpassPermissive = "rosenpassPermissive"
+	// KeyPQPSKMode enforces the built-in post-quantum preshared key exchange
+	// mode: auto, off, or require.
+	KeyPQPSKMode = "pqPskMode"
 	KeyWireguardPort       = "wireguardPort"
 	// KeyClientCertFile and KeyClientCertKeyFile point the daemon at the PEM
 	// client certificate and key it presents to Relay, Signal, and Management

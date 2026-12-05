@@ -11,6 +11,7 @@ type Fields struct {
 	WireguardPort                 bool   `json:"wireguardPort"`
 	RosenpassEnabled              bool   `json:"rosenpassEnabled"`
 	RosenpassPermissive           bool   `json:"rosenpassPermissive"`
+	PQPSKMode                     bool   `json:"pqPskMode"`
 	DisableClientRoutes           bool   `json:"disableClientRoutes"`
 	DisableServerRoutes           bool   `json:"disableServerRoutes"`
 	AllowServerSSH                *bool  `json:"allowServerSSH"`
@@ -70,6 +71,7 @@ func BuildRestrictions(policy *Policy) Restrictions {
 	r.MDM.PreSharedKey = policy.HasKey(KeyPreSharedKey)
 	r.MDM.WireguardPort = policy.HasKey(KeyWireguardPort)
 	r.MDM.RosenpassEnabled = policy.HasKey(KeyRosenpassEnabled)
+	r.MDM.PQPSKMode = policy.HasKey(KeyPQPSKMode)
 	r.MDM.RosenpassPermissive = policy.HasKey(KeyRosenpassPermissive)
 	r.MDM.DisableClientRoutes = policy.HasKey(KeyDisableClientRoutes)
 	r.MDM.DisableServerRoutes = policy.HasKey(KeyDisableServerRoutes)
