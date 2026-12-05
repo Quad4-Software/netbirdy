@@ -184,7 +184,9 @@ func derivePSK(ss, ek, ct []byte, in TranscriptInput) []byte {
 	if bytes.Compare(a, b) > 0 {
 		a, b = b, a
 	}
-	salt := append(a, b...)
+	salt := make([]byte, 0, len(a)+len(b))
+	salt = append(salt, a...)
+	salt = append(salt, b...)
 
 	transcript := sha512.New()
 	transcript.Write(ek)
