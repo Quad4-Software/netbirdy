@@ -20,7 +20,7 @@ func TestClientConnectCyclesDoNotLeakGoroutines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = srv.Listen(server.ListenerConfig{Address: "127.0.0.1:51199"})}()
+	go func() { _ = srv.Listen(server.ListenerConfig{Address: "127.0.0.1:51199"}) }()
 	defer func() { _ = srv.Shutdown(ctx) }()
 	time.Sleep(200 * time.Millisecond)
 
