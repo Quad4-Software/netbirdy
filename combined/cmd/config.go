@@ -21,6 +21,7 @@ import (
 	"github.com/netbirdio/netbird/util"
 	configloader "github.com/netbirdio/netbird/util/config"
 	"github.com/netbirdio/netbird/util/crypt"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 )
 
 const (
@@ -92,7 +93,8 @@ type ServerConfig struct {
 
 	AgentNetwork AgentNetworkConfig `yaml:"agentNetwork"`
 
-	PeerAuth PeerAuthConfig `yaml:"peerAuth"`
+	PeerAuth   PeerAuthConfig   `yaml:"peerAuth"`
+	ClientCert ClientCertConfig `yaml:"clientCert"`
 }
 
 // PeerAuthConfig controls the Signal and Relay tokens bound to the peer keys.
@@ -108,6 +110,20 @@ type PeerAuthConfig struct {
 	// CheckTime makes the local Relay and Signal refuse proofs signed more than
 	// peerauth.DefaultSkew away from their clock. Enable only when every peer clock is in sync.
 	CheckTime bool `yaml:"checkTime"`
+}
+
+// ClientCertConfig controls how the local Relay and Signal verify TLS client
+// certificates on the multiplexed listener.
+type ClientCertConfig struct {
+	// Mode selects off, peer-auth, ca (require in the standalone flags), or peer-auth-or-ca.
+	// peer-auth is the one-line recommendation: peers authenticate at the TLS
+	// handshake with the token Management already signs for them, no CA needed.
+	Mode string `yaml:"mode"`
+	// CAFile is a PEM bundle of certificate authorities allowed to sign client
+	// certificates, for the ca and peer-auth-or-ca modes.
+	CAFile string `yaml:"caFile"`
+	// CRLFile is an optional PEM or DER revocation list for CA-signed certificates.
+	CRLFile string `yaml:"crlFile"`
 }
 
 // AgentNetworkConfig contains agent-network (LLM gateway) configuration.
@@ -537,6 +553,15 @@ func (c *CombinedConfig) Validate() error {
 		return fmt.Errorf("server.peerAuth.required needs server.peerAuth.signingKeyFile")
 	}
 
+	if c.Server.ClientCert.Mode != "" {
+		if _, err := parseClientCertMode(c.Server.ClientCert.Mode); err != nil {
+			return err
+		}
+	}
+	if needsPeerAuthKeys(c.Server.ClientCert.Mode) && c.Server.PeerAuth.SigningKeyFile == "" {
+		return fmt.Errorf("server.clientCert.mode %s needs server.peerAuth.signingKeyFile: peer auth certificates are verified with the Management key", c.Server.ClientCert.Mode)
+	}
+
 	return nil
 }
 
@@ -886,4 +911,22 @@ func LogConfigInfo(cfg *nbconfig.Config) {
 	if cfg.Relay != nil {
 		log.Infof("Relay addresses: %v", cfg.Relay.Addresses)
 	}
+}
+
+// parseClientCertMode maps the combined mode names onto the standalone flag
+// modes: ca is the require mode of relay and signal.
+func parseClientCertMode(mode string) (tlspolicy.ClientCertMode, error) {
+	if mode == "ca" {
+		return tlspolicy.ClientCertRequire, nil
+	}
+	parsed, err := tlspolicy.ParseClientCertMode(mode)
+	if err != nil {
+		return "", fmt.Errorf("server.clientCert.mode: must be off, peer-auth, ca, or peer-auth-or-ca")
+	}
+	return parsed, nil
+}
+
+// needsPeerAuthKeys reports whether the mode verifies peer-auth certificates.
+func needsPeerAuthKeys(mode string) bool {
+	return mode == string(tlspolicy.ClientCertPeerAuth) || mode == string(tlspolicy.ClientCertPeerAuthOrCA)
 }

@@ -44,6 +44,7 @@ import (
 	signalServer "github.com/netbirdio/netbird/signal/server"
 	"github.com/netbirdio/netbird/stun"
 	"github.com/netbirdio/netbird/util"
+	"github.com/netbirdio/netbird/util/tlspolicy"
 	"github.com/netbirdio/netbird/util/wsproxy"
 	wsproxyserver "github.com/netbirdio/netbird/util/wsproxy/server"
 	"github.com/netbirdio/netbird/version"
@@ -241,6 +242,12 @@ func createAllServers(ctx context.Context, cfg *CombinedConfig) (*serverInstance
 		return nil, fmt.Errorf("failed to setup TLS config: %w", err)
 	}
 
+	if tlsSupport && cfg.Server.ClientCert.Mode != "" {
+		if err := applyCombinedClientAuth(tlsConfig, cfg); err != nil {
+			return nil, fmt.Errorf("failed to setup client certificate authentication: %w", err)
+		}
+	}
+
 	if err := EnsurePeerAuthSigningKey(ctx, cfg); err != nil {
 		return nil, err
 	}
@@ -393,6 +400,27 @@ func localLegacyValidator(secret string) relayServer.Validator {
 	}
 	hashedSecret := sha256.Sum256([]byte(secret))
 	return auth.NewTimedHMACValidator(hashedSecret[:])
+}
+
+// applyCombinedClientAuth wires server.clientCert onto the multiplexed TLS listener the local
+// Relay and Signal share. Peer-auth certificates are verified with the local Management key, so
+// peers authenticate at the handshake with the token they already hold.
+func applyCombinedClientAuth(tlsConfig *tls.Config, cfg *CombinedConfig) error {
+	mode, err := parseClientCertMode(cfg.Server.ClientCert.Mode)
+	if err != nil {
+		return err
+	}
+	keys, err := localPeerAuthKeys(cfg)
+	if err != nil {
+		return err
+	}
+	_, err = tlspolicy.ConfigureClientAuth(tlsConfig, tlspolicy.ClientCertOptions{
+		CAFile:       cfg.Server.ClientCert.CAFile,
+		CRLFile:      cfg.Server.ClientCert.CRLFile,
+		Mode:         mode,
+		PeerAuthKeys: keys,
+	})
+	return err
 }
 
 // localPeerAuthKeys returns the public key of the local Management's signing key, which the local
