@@ -1,13 +1,13 @@
 package cmd
 
 import (
-	"go.opentelemetry.io/otel"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"go.opentelemetry.io/otel"
 	"net"
 	"net/http"
 	"os"

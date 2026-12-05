@@ -211,7 +211,7 @@ func (s *Settings) setConfig(ctx context.Context, p SetConfigParams) (SaveOutcom
 		ServerVNCAllowed:              p.ServerVNCAllowed,
 		DisableVNCApproval:            p.DisableVNCApproval,
 		RosenpassEnabled:              p.RosenpassEnabled,
-		PqPskMode:                    p.PQPSKMode,
+		PqPskMode:                     p.PQPSKMode,
 		RosenpassPermissive:           p.RosenpassPermissive,
 		DisableNotifications:          p.DisableNotifications,
 		BlockInbound:                  p.BlockInbound,
