@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"strings"
 
 	"golang.org/x/net/idna"
@@ -37,9 +38,28 @@ func (d Domain) PunycodeString() string {
 
 // FromString creates a Domain from a string, converting it to punycode.
 func FromString(s string) (Domain, error) {
-	ascii, err := idna.ToASCII(s)
+	// Lowercase before conversion, not after: the punycode prefix is case
+	// sensitive, so lowercasing the output can manufacture an invalid A-label
+	// out of a plain ASCII label ("Xn--abc" would become the broken "xn--abc").
+	ascii, err := idna.ToASCII(strings.ToLower(s))
 	if err != nil {
 		return "", err
 	}
-	return Domain(strings.ToLower(ascii)), nil
+	// idna.ToASCII is permissive enough to map degenerate input like "xn--"
+	// to the empty string without an error. An empty domain is never a valid
+	// parse of a nonempty input.
+	if ascii == "" && s != "" {
+		return "", fmt.Errorf("%q: empty domain after punycode conversion", s)
+	}
+	// The lenient profile also passes through ASCII labels that are not valid
+	// punycode, so the result can fail ToUnicode and never stringify. Reject
+	// input whose parsed form does not round trip.
+	unicode, err := idna.ToUnicode(ascii)
+	if err != nil {
+		return "", fmt.Errorf("%q: %w", s, err)
+	}
+	if _, err := idna.ToASCII(unicode); err != nil {
+		return "", fmt.Errorf("%q: %w", s, err)
+	}
+	return Domain(ascii), nil
 }
