@@ -57,6 +57,17 @@ func (e *EndpointUpdater) SwitchWGEndpoint(addr *net.UDPAddr, presharedKey *wgty
 	return e.updateWireGuardPeer(addr, presharedKey)
 }
 
+// UpdatePresharedKey reprograms only the preshared key of the peer, keeping
+// the current endpoint. Used when a post-quantum exchange completes after the
+// endpoint was already configured.
+func (e *EndpointUpdater) UpdatePresharedKey(presharedKey *wgtypes.Key) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.waitForCloseTheDelayedUpdate()
+	return e.updateWireGuardPeer(nil, presharedKey)
+}
+
 func (e *EndpointUpdater) RemoveWgPeer() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()

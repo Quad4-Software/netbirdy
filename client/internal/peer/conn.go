@@ -378,7 +378,9 @@ func (conn *Conn) Close(signalToRemote bool) {
 func (conn *Conn) OnRemoteAnswer(answer OfferAnswer) {
 	conn.dumpState.RemoteAnswer()
 	conn.Log.Infof("OnRemoteAnswer, priority: %s, status ICE: %s, status relay: %s", conn.currentConnPriority, conn.statusICE, conn.statusRelay)
+	hadKey := conn.pqCompleted()
 	conn.handshaker.OnRemoteAnswer(answer)
+	conn.reprogramPQKeyIfNewlyCompleted(hadKey)
 }
 
 // OnRemoteCandidate Handles ICE connection Candidate provided by the remote peer.
@@ -409,7 +411,38 @@ func (conn *Conn) SetRosenpassInitializedPresharedKeyValidator(handler func(peer
 func (conn *Conn) OnRemoteOffer(offer OfferAnswer) {
 	conn.dumpState.RemoteOffer()
 	conn.Log.Infof("OnRemoteOffer, on status ICE: %s, status Relay: %s", conn.statusICE, conn.statusRelay)
+	hadKey := conn.pqCompleted()
 	conn.handshaker.OnRemoteOffer(offer)
+	conn.reprogramPQKeyIfNewlyCompleted(hadKey)
+}
+
+// pqCompleted reports whether the post-quantum exchange holds a confirmed key.
+func (conn *Conn) pqCompleted() bool {
+	return conn.pq != nil && conn.pq.key() != nil
+}
+
+// reprogramPQKeyIfNewlyCompleted pushes the freshly confirmed post-quantum key
+// into WireGuard when the exchange completes after the endpoint was already
+// configured, as happens when the peer restarted and re-ran the exchange on an
+// established transport. Both sides reach the same key from the same
+// transcript, so reprogramming keeps them consistent; before the endpoint is
+// configured the regular configuration path reads the key itself.
+func (conn *Conn) reprogramPQKeyIfNewlyCompleted(hadKey bool) {
+	if hadKey || !conn.pqCompleted() {
+		return
+	}
+	if conn.statusICE.Get() != worker.StatusConnected && conn.statusRelay.Get() != worker.StatusConnected {
+		return
+	}
+	key, err := wgtypes.NewKey(conn.pq.key())
+	if err != nil {
+		conn.Log.Errorf("failed to load the confirmed post-quantum key: %v", err)
+		return
+	}
+	conn.Log.Infof("post-quantum exchange completed on an established transport, reprogramming the preshared key")
+	if err := conn.endpointUpdater.UpdatePresharedKey(&key); err != nil {
+		conn.Log.Errorf("failed to reprogram the post-quantum preshared key: %v", err)
+	}
 }
 
 // WgConfig returns the WireGuard config
