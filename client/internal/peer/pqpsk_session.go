@@ -1,6 +1,7 @@
 package peer
 
 import (
+	"bytes"
 	"sync"
 
 	log "github.com/sirupsen/logrus"
@@ -48,6 +49,16 @@ type pqSession struct {
 	// psk is the derived key once the exchange completed on this side.
 	psk       []byte
 	completed bool
+
+	// answeredEK, answeredCT, and answeredBinding cache the answer this side
+	// produced as answerer. A retransmitted or replayed offer carrying the
+	// same encapsulation key gets the same answer back instead of a fresh
+	// encapsulation: re-encapsulating would overwrite the confirmed key with
+	// one the peer never learns, stranding the tunnel. A different key means
+	// the peer genuinely restarted its exchange and gets a fresh answer.
+	answeredEK      []byte
+	answeredCT      []byte
+	answeredBinding []byte
 
 	// remoteAdvertised latches when the peer sends exchange material even
 	// once. After that the connection never falls back to a classical-only
@@ -140,6 +151,15 @@ func (s *pqSession) onRemoteOffer(offer *OfferAnswer) *PQPSKMaterial {
 		s.offer = nil
 	}
 
+	if s.completed && bytes.Equal(s.answeredEK, m.EncapsulationKey) && len(s.answeredCT) > 0 {
+		s.log.Debugf("retransmitted or replayed post-quantum offer, resending the original answer")
+		return &PQPSKMaterial{
+			Version:    pqpsk.Version,
+			Ciphertext: s.answeredCT,
+			Binding:    s.answeredBinding,
+		}
+	}
+
 	sessionID := sessionIDString(offer.SessionID)
 	ct, binding, psk, err := pqpsk.Answer(m.EncapsulationKey, s.transcript(sessionID))
 	if err != nil {
@@ -148,6 +168,9 @@ func (s *pqSession) onRemoteOffer(offer *OfferAnswer) *PQPSKMaterial {
 	}
 	s.psk = psk
 	s.completed = true
+	s.answeredEK = append([]byte(nil), m.EncapsulationKey...)
+	s.answeredCT = ct
+	s.answeredBinding = binding
 	return &PQPSKMaterial{
 		Version:    pqpsk.Version,
 		Ciphertext: ct,

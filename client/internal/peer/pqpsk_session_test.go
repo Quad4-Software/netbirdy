@@ -162,3 +162,46 @@ func TestPQSessionRestartRefreshesOffer(t *testing.T) {
 		t.Fatal("a restarted exchange must use fresh key material")
 	}
 }
+
+func TestPQSessionReplayedOfferKeepsConfirmedKey(t *testing.T) {
+	small, large := pqTestKeys(t)
+	alice, bob := pqPair(PQPSKModeAuto, PQPSKModeAuto, small, large)
+
+	offer := pqOfferFrom(alice)
+	answerMaterial := bob.onRemoteOffer(offer)
+	alice.onRemoteAnswer(&OfferAnswer{PQPSK: answerMaterial})
+	confirmed := append([]byte(nil), bob.key()...)
+
+	// The same offer retransmitted or replayed after completion must get the
+	// original answer back, not a fresh encapsulation the peer never learns.
+	replay := bob.onRemoteOffer(offer)
+	if replay == nil {
+		t.Fatal("a retransmitted offer must still be answered")
+	}
+	if !bytes.Equal(replay.Ciphertext, answerMaterial.Ciphertext) {
+		t.Fatal("a replayed offer must not trigger a fresh encapsulation")
+	}
+	if !bytes.Equal(bob.key(), confirmed) {
+		t.Fatal("the confirmed key must survive a replayed offer")
+	}
+
+	// A genuinely restarted peer offers fresh key material and gets a fresh
+	// answer, which is the recovery path.
+	restarted := newPQSession(pqTestLog(), PQPSKModeAuto, small, large, nil)
+	fresh := pqOfferFrom(restarted)
+	if fresh.PQPSK == nil {
+		t.Fatal("a restarted exchange must offer fresh material")
+	}
+	if mat := bob.onRemoteOffer(fresh); mat == nil {
+		t.Fatal("a restarted peer must get a fresh answer")
+	} else if bytes.Equal(mat.Ciphertext, answerMaterial.Ciphertext) {
+		t.Fatal("a fresh offer must not reuse the cached answer")
+	}
+
+	// Corrupted material is refused rather than answered.
+	broken := pqOfferFrom(restarted)
+	broken.PQPSK.EncapsulationKey = broken.PQPSK.EncapsulationKey[:100]
+	if mat := bob.onRemoteOffer(broken); mat != nil {
+		t.Fatal("corrupted key material must be refused")
+	}
+}
