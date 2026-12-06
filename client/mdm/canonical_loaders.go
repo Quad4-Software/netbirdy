@@ -28,6 +28,7 @@ var allKeys = []string{
 	KeyPreSharedKey,
 	KeyRosenpassEnabled,
 	KeyRosenpassPermissive,
+	KeyPQPSKMode,
 	KeyWireguardPort,
 	KeyClientCertFile,
 	KeyClientCertKeyFile,
