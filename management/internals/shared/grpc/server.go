@@ -68,6 +68,7 @@ const (
 
 // Server an instance of a Management gRPC API server
 type Server struct {
+	peerCert        *PeerCertEnforcer
 	accountManager  account.Manager
 	settingsManager settings.Manager
 	proto.UnimplementedManagementServiceServer
@@ -176,6 +177,23 @@ func NewServer(
 // SetSecurityEngine attaches the anomaly engine; nil disables the hooks.
 func (s *Server) SetSecurityEngine(e *security.Engine) { s.security = e }
 
+// SetPeerCertEnforcer attaches the peer certificate identity check; nil
+// disables it. The enrolment RPCs are exempt by design and never call the
+// enforcer: Login is what delivers the first token a certificate is built
+// from, GetDeviceAuthorizationFlow and GetPKCEAuthorizationFlow bootstrap the
+// browser sign-in before any peer exists, and GetServerKey plus IsHealthy are
+// unauthenticated probes carrying no peer identity at all.
+func (s *Server) SetPeerCertEnforcer(e *PeerCertEnforcer) { s.peerCert = e }
+
+// enforcePeerCert binds the connection's client certificate to the peer
+// identity of the RPC, a no-op when no enforcer is configured.
+func (s *Server) enforcePeerCert(ctx context.Context, peerKey wgtypes.Key) error {
+	if s.peerCert == nil {
+		return nil
+	}
+	return s.peerCert.Enforce(ctx, peerKey)
+}
+
 // securityMeta converts server-side peer meta into the engine shape.
 func securityKeyHash(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
@@ -234,6 +252,9 @@ func (s *Server) Job(srv proto.ManagementService_JobServer) error {
 	if err != nil {
 		return err
 	}
+	if err := s.enforcePeerCert(ctx, peerKey); err != nil {
+		return err
+	}
 
 	accountID, err := s.accountManager.GetAccountIDForPeerKey(ctx, peerKey.String())
 	if err != nil {
@@ -275,6 +296,9 @@ func (s *Server) Sync(req *proto.EncryptedMessage, srv proto.ManagementService_S
 	syncReq := &proto.SyncRequest{}
 	peerKey, err := s.parseRequest(ctx, req, syncReq)
 	if err != nil {
+		return err
+	}
+	if err := s.enforcePeerCert(ctx, peerKey); err != nil {
 		return err
 	}
 	realIP := getRealIP(ctx)
@@ -922,6 +946,9 @@ func (s *Server) ExtendAuthSession(ctx context.Context, req *proto.EncryptedMess
 	if err != nil {
 		return nil, err
 	}
+	if err := s.enforcePeerCert(ctx, peerKey); err != nil {
+		return nil, err
+	}
 
 	//nolint
 	ctx = context.WithValue(ctx, nbContext.PeerIDKey, peerKey.String())
@@ -1358,6 +1385,9 @@ func (s *Server) SyncMeta(ctx context.Context, req *proto.EncryptedMessage) (*pr
 	if err != nil {
 		return nil, err
 	}
+	if err := s.enforcePeerCert(ctx, peerKey); err != nil {
+		return nil, err
+	}
 
 	if syncMetaReq.GetMeta() == nil {
 		msg := status.Errorf(codes.FailedPrecondition,
@@ -1383,6 +1413,9 @@ func (s *Server) Logout(ctx context.Context, req *proto.EncryptedMessage) (*prot
 	empty := &proto.Empty{}
 	peerKey, err := s.parseRequest(ctx, req, empty)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.enforcePeerCert(ctx, peerKey); err != nil {
 		return nil, err
 	}
 

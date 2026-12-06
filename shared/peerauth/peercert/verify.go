@@ -96,3 +96,19 @@ func tokenExtension(leaf *x509.Certificate) []byte {
 	}
 	return nil
 }
+
+// TokenFromCertificate extracts and verifies the peer auth token of an
+// already presented certificate, returning the token whose WireGuard key the
+// certificate binds. The full certificate verification runs again rather than
+// trusting any outer layer, so the result never depends on how the connection
+// was terminated.
+func TokenFromCertificate(leaf *x509.Certificate, keys peerauth.TokenKeys, now time.Time) (*peerauth.Token, error) {
+	if err := VerifyLeafCertificate(leaf, keys, now); err != nil {
+		return nil, err
+	}
+	parsed, err := peerauth.VerifyToken(tokenExtension(leaf), keys, now)
+	if err != nil {
+		return nil, fmt.Errorf("peer auth token: %w", err)
+	}
+	return parsed, nil
+}

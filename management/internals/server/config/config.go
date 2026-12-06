@@ -187,6 +187,10 @@ type HttpServerConfig struct {
 	MinTLSVersion string
 	// TLSProfile selects the key-exchange profile: "modern" or "strict". Empty uses modern.
 	TLSProfile string
+	// PeerCertMode selects how the gRPC listener treats peer-auth client
+	// certificates: off, optional, or required. Empty resolves to optional
+	// when the peer-auth signing key is configured and off otherwise.
+	PeerCertMode string
 	// AuthClientID is the client id used for proxy SSO auth
 	AuthClientID string
 	// AuthAudience identifies the recipients that the JWT is intended for (aud in JWT)

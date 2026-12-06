@@ -359,6 +359,7 @@ func (s *BaseServer) GRPCServer() *grpc.Server {
 			if err := applyManagementTLSPolicy(managerTLSConfig, s.Config.HttpConfig.MinTLSVersion, s.Config.HttpConfig.TLSProfile); err != nil {
 				log.Fatalf("invalid TLS policy: %v", err)
 			}
+			s.configurePeerCertTLS(managerTLSConfig)
 			transportCredentials := credentials.NewTLS(managerTLSConfig)
 			gRPCOpts = append(gRPCOpts, grpc.Creds(transportCredentials))
 		} else if s.Config.HttpConfig.CertFile != "" && s.Config.HttpConfig.CertKey != "" {
@@ -366,12 +367,15 @@ func (s *BaseServer) GRPCServer() *grpc.Server {
 			if err != nil {
 				log.Fatalf("cannot load TLS credentials: %v", err)
 			}
+			s.configurePeerCertTLS(tlsConfig)
 			transportCredentials := credentials.NewTLS(tlsConfig)
 			gRPCOpts = append(gRPCOpts, grpc.Creds(transportCredentials))
 		}
 
 		gRPCAPIHandler := grpc.NewServer(gRPCOpts...)
-		mgmtProto.RegisterManagementServiceServer(gRPCAPIHandler, s.ManagementGRPCServer())
+		mgmtSrv := s.ManagementGRPCServer()
+		mgmtSrv.SetPeerCertEnforcer(s.peerCertEnforcer())
+		mgmtProto.RegisterManagementServiceServer(gRPCAPIHandler, mgmtSrv)
 
 		mgmtProto.RegisterProxyServiceServer(gRPCAPIHandler, s.ReverseProxyGRPCServer())
 		log.Info("ProxyService registered on gRPC server")

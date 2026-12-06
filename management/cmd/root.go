@@ -36,6 +36,7 @@ var (
 	certKey                     string
 	minTLSVersion               string
 	tlsProfile                  string
+	peerCertMode                string
 
 	rootCmd = &cobra.Command{
 		Use:          "netbirdy-mgmt",
@@ -81,6 +82,7 @@ func init() {
 	mgmtCmd.Flags().StringVar(&certKey, "cert-key", "", "Location of your SSL certificate private key. Can be used when you have an existing certificate and don't want a new certificate be generated automatically. If letsencrypt-domain is specified this property has no effect")
 	mgmtCmd.Flags().StringVar(&minTLSVersion, "min-tls-version", os.Getenv("NB_MANAGEMENT_MIN_TLS_VERSION"), "Minimum TLS version for terminated TLS listeners: 1.2 or 1.3 (default 1.3)")
 	mgmtCmd.Flags().StringVar(&tlsProfile, "tls-profile", os.Getenv("NB_MANAGEMENT_TLS_PROFILE"), "TLS key-exchange profile for terminated listeners: modern or strict (default modern)")
+	mgmtCmd.Flags().StringVar(&peerCertMode, "peer-cert-mode", os.Getenv("NB_PEER_CERT_MODE"), "peer-auth client certificate mode for the management listener: off, optional, or required (default optional when the peer-auth signing key is configured; required only works when management terminates TLS itself)")
 	mgmtCmd.Flags().BoolVar(&disableMetrics, "disable-anonymous-metrics", false, "disables push of anonymous usage metrics to NetBirdy")
 	mgmtCmd.Flags().StringVar(&dnsDomain, "dns-domain", defaultSingleAccModeDomain, fmt.Sprintf("Domain used for peer resolution. This is appended to the peer's name, e.g. pi-server. %s. Max length is 192 characters to allow appending to a peer name with up to 63 characters.", defaultSingleAccModeDomain))
 	mgmtCmd.Flags().BoolVar(&idpSignKeyRefreshEnabled, idpSignKeyRefreshEnabledFlagName, false, "Enable cache headers evaluation to determine signing key rotation period. This will refresh the signing key upon expiry.")

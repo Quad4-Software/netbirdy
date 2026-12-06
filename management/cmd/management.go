@@ -248,6 +248,9 @@ func ApplyCommandLineOverrides(cfg *nbconfig.Config) {
 	if tlsProfile != "" {
 		ensureHttpConfig(cfg).TLSProfile = tlsProfile
 	}
+	if peerCertMode != "" {
+		ensureHttpConfig(cfg).PeerCertMode = peerCertMode
+	}
 }
 
 // ensureHttpConfig creates the HttpConfig section only when a flag writes to
