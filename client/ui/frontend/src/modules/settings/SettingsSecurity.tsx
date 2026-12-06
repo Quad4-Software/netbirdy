@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next";
 import FancyToggleSwitch from "@/components/switches/FancyToggleSwitch";
+import HelpText from "@/components/typography/HelpText.tsx";
+import { Label } from "@/components/typography/Label";
+import { Select } from "@/components/inputs/Select";
 import { SectionGroup } from "@/modules/settings/SettingsSection.tsx";
 import { useSettings } from "@/contexts/SettingsContext.tsx";
 import {
@@ -14,7 +17,7 @@ function firewallHasControls(mdm: Restrictions["mdm"]): boolean {
 }
 
 function encryptionHasControls(mdm: Restrictions["mdm"]): boolean {
-    return !(mdm.rosenpassEnabled && mdm.rosenpassPermissive);
+    return !(mdm.rosenpassEnabled && mdm.rosenpassPermissive && mdm.pqPskMode);
 }
 
 // securityTabHasControls reports whether the Security tab has anything left to
@@ -32,6 +35,7 @@ export function SettingsSecurity() {
     // Shown, disabled, while Rosenpass is off: the tab must not depend on the
     // profile value to know whether it has a control left.
     const hideRosenpassPermissive = mdm.rosenpassPermissive;
+    const hidePQPSKMode = mdm.pqPskMode;
     const showFirewallSection = firewallHasControls(mdm);
     const showEncryptionSection = encryptionHasControls(mdm);
 
@@ -90,6 +94,32 @@ export function SettingsSecurity() {
                             helpText={t("settings.security.rosenpassPermissive.help")}
                             disabled={!config.rosenpassEnabled}
                         />
+                    )}
+                    {!hidePQPSKMode && (
+                        <div className={"flex items-center justify-between gap-6"}>
+                            <div className={"max-w-md flex-1"}>
+                                <Label as={"div"}>{t("settings.security.pqPsk.label")}</Label>
+                                <HelpText margin={false}>
+                                    {t("settings.security.pqPsk.help")}
+                                </HelpText>
+                            </div>
+                            <div className={"shrink-0"}>
+                                <Select
+                                    value={
+                                        config.pqPskMode === "auto" ||
+                                        config.pqPskMode === "require"
+                                            ? config.pqPskMode
+                                            : "off"
+                                    }
+                                    options={(["off", "auto", "require"] as const).map((mode) => ({
+                                        value: mode,
+                                        label: t(`settings.security.pqPsk.${mode}`),
+                                    }))}
+                                    onChange={(mode) => setField("pqPskMode", mode)}
+                                    ariaLabel={t("settings.security.pqPsk.label")}
+                                />
+                            </div>
+                        </div>
                     )}
                 </SectionGroup>
             )}

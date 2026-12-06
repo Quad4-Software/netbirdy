@@ -432,7 +432,11 @@ message GetConfigResponse {
   repeated string mDMManagedFields = 28;
 
   bool force_relay = 32;
+
+  // pq_psk_mode settings value.
+  string pq_psk_mode = 33;
 }
+
 
 // PeerState contains the latest state of a peer
 message PeerState {

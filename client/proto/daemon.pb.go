@@ -1502,8 +1502,10 @@ type GetConfigResponse struct {
 	// by MDM" indicator.
 	MDMManagedFields []string `protobuf:"bytes,28,rep,name=mDMManagedFields,proto3" json:"mDMManagedFields,omitempty"`
 	ForceRelay       bool     `protobuf:"varint,32,opt,name=force_relay,json=forceRelay,proto3" json:"force_relay,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// pq_psk_mode settings value.
+	PqPskMode     string `protobuf:"bytes,33,opt,name=pq_psk_mode,json=pqPskMode,proto3" json:"pq_psk_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetConfigResponse) Reset() {
@@ -1758,6 +1760,13 @@ func (x *GetConfigResponse) GetForceRelay() bool {
 		return x.ForceRelay
 	}
 	return false
+}
+
+func (x *GetConfigResponse) GetPqPskMode() string {
+	if x != nil {
+		return x.PqPskMode
+	}
+	return ""
 }
 
 // PeerState contains the latest state of a peer
@@ -7976,7 +7985,7 @@ const file_daemon_proto_rawDesc = "" +
 	"\fDownResponse\"P\n" +
 	"\x10GetConfigRequest\x12 \n" +
 	"\vprofileName\x18\x01 \x01(\tR\vprofileName\x12\x1a\n" +
-	"\busername\x18\x02 \x01(\tR\busername\"\xd5\n" +
+	"\busername\x18\x02 \x01(\tR\busername\"\xf5\n" +
 	"\n" +
 	"\x11GetConfigResponse\x12$\n" +
 	"\rmanagementUrl\x18\x01 \x01(\tR\rmanagementUrl\x12\x1e\n" +
@@ -8015,7 +8024,8 @@ const file_daemon_proto_rawDesc = "" +
 	"\x12disableVNCApproval\x18\x1f \x01(\bR\x12disableVNCApproval\x12*\n" +
 	"\x10mDMManagedFields\x18\x1c \x03(\tR\x10mDMManagedFields\x12\x1f\n" +
 	"\vforce_relay\x18  \x01(\bR\n" +
-	"forceRelay\"\xe6\x06\n" +
+	"forceRelay\x12\x1e\n" +
+	"\vpq_psk_mode\x18! \x01(\tR\tpqPskMode\"\xe6\x06\n" +
 	"\tPeerState\x12\x0e\n" +
 	"\x02IP\x18\x01 \x01(\tR\x02IP\x12\x16\n" +
 	"\x06pubKey\x18\x02 \x01(\tR\x06pubKey\x12\x1e\n" +

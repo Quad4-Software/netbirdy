@@ -2652,6 +2652,7 @@ func configResponseFromProfile(cfg *profilemanager.Config) *proto.GetConfigRespo
 		DisableVNCApproval:            cfg.DisableVNCApproval != nil && *cfg.DisableVNCApproval,
 		RosenpassEnabled:              cfg.RosenpassEnabled,
 		RosenpassPermissive:           cfg.RosenpassPermissive,
+		PqPskMode:                     cfg.PQPSKMode,
 		BlockInbound:                  cfg.BlockInbound,
 		DisableNotifications:          disableNotifications,
 		NetworkMonitor:                networkMonitor,

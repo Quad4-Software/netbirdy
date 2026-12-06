@@ -923,6 +923,26 @@
         "message": "Allow connections to peers without quantum-resistance support.",
         "description": "Helper text for permissive mode (allow peers without quantum-resistance support)."
     },
+    "settings.security.pqPsk.label": {
+        "message": "Post-quantum protection",
+        "description": "Label for the built-in post-quantum preshared key mode selector."
+    },
+    "settings.security.pqPsk.help": {
+        "message": "Mix a post-quantum ML-KEM-1024 preshared key into WireGuard tunnels. Auto uses it when both peers support it; Require refuses peers that cannot complete the exchange.",
+        "description": "Helper text for the post-quantum preshared key mode. WireGuard is a product name, do not translate."
+    },
+    "settings.security.pqPsk.off": {
+        "message": "Off",
+        "description": "Post-quantum protection mode: off."
+    },
+    "settings.security.pqPsk.auto": {
+        "message": "Auto",
+        "description": "Post-quantum protection mode: auto."
+    },
+    "settings.security.pqPsk.require": {
+        "message": "Require",
+        "description": "Post-quantum protection mode: require."
+    },
     "settings.ssh.section.server": {
         "message": "Server",
         "description": "Section heading: Server (SSH settings)."
