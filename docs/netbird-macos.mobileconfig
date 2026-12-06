@@ -303,6 +303,9 @@
 
                                 <key>defaultTheme</key>
                                 <string>system</string>
+
+                                <key>pqPskMode</key>
+                                <string>auto</string>
                                 -->
 
                                 <!-- ===== UI / kill switches (bool) ===== -->

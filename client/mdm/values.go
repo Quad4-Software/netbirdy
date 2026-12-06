@@ -64,6 +64,22 @@ var valueChecks = map[string]func(p *Policy, key string) bool{
 	KeyInterfaceName:       usableInterfaceName,
 	KeyNATExternalIPs:      natMappings,
 	KeyExtraIFaceBlackList: stringList,
+	KeyPQPSKMode:           pqPSKModeUsable,
+}
+
+// pqPSKModeUsable reports whether the managed post-quantum mode is one of the
+// three modes the daemon understands.
+func pqPSKModeUsable(p *Policy, key string) bool {
+	v, ok := p.GetString(key)
+	if !ok {
+		return false
+	}
+	switch v {
+	case "auto", "off", "require":
+		return true
+	default:
+		return false
+	}
 }
 
 // IsUtunName reports whether name is an interface name macOS accepts.

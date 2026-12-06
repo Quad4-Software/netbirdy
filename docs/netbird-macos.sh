@@ -103,6 +103,7 @@ keepConnectedOnQuit="$NULL"                # quitting the app leaves the connect
 defaultLanguage="$NULL"                    # applied once, user can change it: en, de, it, ...
 defaultViewMode="$NULL"                    # applied once: "default" or "advanced"
 defaultTheme="$NULL"                       # applied once: "system", "light" or "dark"
+pqPskMode="$NULL"                        # "off", "auto" or "require"
 splitTunnelMode="$NULL"                    # "allow" or "disallow", Android-only at the daemon level
 splitTunnelApps="$NULL"                    # comma-separated app IDs, Android-only
 ##############################################################################
@@ -281,6 +282,7 @@ main() {
   is_set "$defaultLanguage"           && emit_string  defaultLanguage           "$defaultLanguage"
   is_set "$defaultViewMode"           && emit_string  defaultViewMode           "$defaultViewMode"
   is_set "$defaultTheme"              && emit_string  defaultTheme              "$defaultTheme"
+  is_set "$pqPskMode"               && emit_string  pqPskMode               "$pqPskMode"
   is_set "$splitTunnelMode"           && emit_split_tunnel_mode                  "$splitTunnelMode"
   is_set "$splitTunnelApps"           && emit_string  splitTunnelApps           "$splitTunnelApps"
 

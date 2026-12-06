@@ -211,6 +211,23 @@
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
 
+    <policy name="PqPskMode"
+            class="Machine"
+            displayName="$(string.PqPskMode_Name)"
+            explainText="$(string.PqPskMode_Help)"
+            key="Software\Policies\NetBirdy"
+            presentation="$(presentation.PqPskMode_Pres)">
+      <parentCategory ref="NetBirdy" />
+      <supportedOn ref="SUPPORTED_NetBird_All" />
+      <elements>
+        <enum id="PqPskMode_Enum" valueName="PqPskMode" required="true">
+          <item displayName="$(string.PqPskMode_Off)"><value><string>off</string></value></item>
+          <item displayName="$(string.PqPskMode_Auto)"><value><string>auto</string></value></item>
+          <item displayName="$(string.PqPskMode_Require)"><value><string>require</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
     <policy name="RosenpassPermissive"
             class="Machine"
             displayName="$(string.RosenpassPermissive_Name)"

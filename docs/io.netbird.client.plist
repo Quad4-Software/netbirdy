@@ -240,7 +240,8 @@
          defaultLanguage     : en, de, es, fr, gl, he, hu, it, ja, ko, pl,
                                pt, ru, uk, zh-CN, zh-HK.
          defaultViewMode     : default or advanced.
-         defaultTheme        : system, light or dark. -->
+         defaultTheme        : system, light or dark.
+         pqPskMode           : off, auto or require. -->
     <!--
     <key>keepConnectedOnQuit</key>
     <true/>
@@ -253,6 +254,9 @@
 
     <key>defaultTheme</key>
     <string>system</string>
+
+    <key>pqPskMode</key>
+    <string>auto</string>
     -->
 
     <!-- ===== UI / lockdown kill switches =====

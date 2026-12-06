@@ -4,67 +4,6 @@ package mdm
 
 import "strings"
 
-// allKeys is the set of recognised MDM keys. Unknown keys in a managed
-// configuration are ignored but logged. Lives in this build-tagged file
-// (windows || darwin) because only desktop loaders need the
-// canonicalisation table that consumes it; including it unconditionally
-// would trigger the `unused` golangci-lint check on platforms that
-// don't import canonical_loaders.go.
-var allKeys = []string{
-	KeyManagementURL,
-	KeyDisableUpdateSettings,
-	KeyDisableProfiles,
-	KeyDisableNetworks,
-	KeyDisableAdvancedView,
-	KeyDisableClientRoutes,
-	KeyDisableServerRoutes,
-	KeyBlockInbound,
-	KeyDisableMetricsCollection,
-	KeyAllowServerSSH,
-	KeyAllowServerVNC,
-	KeyDisableVNCApproval,
-	KeyDisableAutoConnect,
-	KeyDisableAutostart,
-	KeyPreSharedKey,
-	KeyRosenpassEnabled,
-	KeyRosenpassPermissive,
-	KeyPQPSKMode,
-	KeyWireguardPort,
-	KeyClientCertFile,
-	KeyClientCertKeyFile,
-	KeyEnableLocalMetrics,
-	KeyLocalMetricsAddress,
-	KeySplitTunnelMode,
-	KeySplitTunnelApps,
-	KeyLazyConnection,
-	KeyRemoteJobsAllowed,
-	KeyBundleUploadURL,
-	KeyAllowGroups,
-	KeyExtraIFaceBlackList,
-	KeyDisableDNS,
-	KeyDisableIPv6,
-	KeyDisableFirewall,
-	KeyBlockLANAccess,
-	KeyDisableNotifications,
-	KeyNetworkMonitor,
-	KeyDisableIPv6Discovery,
-	KeyInterfaceName,
-	KeyMTU,
-	KeyDNSRouteInterval,
-	KeyNATExternalIPs,
-	KeyForceRelay,
-	KeyEnableSSHRoot,
-	KeyEnableSSHSFTP,
-	KeyEnableSSHLocalPortForwarding,
-	KeyEnableSSHRemotePortForwarding,
-	KeyDisableSSHAuth,
-	KeySSHJWTCacheTTL,
-	KeyKeepConnectedOnQuit,
-	KeyDefaultLanguage,
-	KeyDefaultViewMode,
-	KeyDefaultTheme,
-}
-
 // canonicalKey maps the lowercase form of a managed-config value name to
 // its canonical mdm.Key* form. Admins commonly write PascalCase value
 // names in ADMX / Group Policy ("ManagementURL"); the iOS/AppConfig and

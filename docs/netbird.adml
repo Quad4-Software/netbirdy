@@ -55,6 +55,11 @@
 
       <string id="RosenpassEnabled_Name">Enable Rosenpass</string>
       <string id="RosenpassEnabled_Help">Enables Rosenpass post-quantum key exchange on WireGuard tunnels. Both peers must support it.</string>
+      <string id="PqPskMode_Name">Post-quantum preshared key mode</string>
+      <string id="PqPskMode_Help">Controls the built-in post-quantum preshared key exchange on WireGuard tunnels. off disables it, auto uses it when both peers support it, require refuses peers that cannot complete it.</string>
+      <string id="PqPskMode_Off">Off</string>
+      <string id="PqPskMode_Auto">Auto</string>
+      <string id="PqPskMode_Require">Require</string>
 
       <string id="RosenpassPermissive_Name">Rosenpass permissive</string>
       <string id="RosenpassPermissive_Help">When enabled, the client falls back to plain WireGuard if a peer does not support Rosenpass; otherwise it refuses the connection.</string>
@@ -246,6 +251,10 @@
 
       <presentation id="DefaultTheme_Pres">
         <dropdownList refId="DefaultTheme_Enum" defaultItem="0">Theme:</dropdownList>
+      </presentation>
+
+      <presentation id="PqPskMode_Pres">
+        <dropdownList refId="PqPskMode_Enum" defaultItem="0">Post-quantum preshared key mode:</dropdownList>
       </presentation>
 
       <presentation id="AllowGroups_Pres">
