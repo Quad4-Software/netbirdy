@@ -138,5 +138,7 @@ func fullSetConfigRequest() *proto.SetConfigRequest {
 		DisableSSHAuth:                &b,
 		SshJWTCacheTTL:                &ttl,
 		ForceRelay:                    &b,
+		PqMlkemEnabled:                &b,
+		PqMlkemStrict:                 &b,
 	}
 }

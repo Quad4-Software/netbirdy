@@ -11,7 +11,12 @@ type Fields struct {
 	WireguardPort                 bool   `json:"wireguardPort"`
 	RosenpassEnabled              bool   `json:"rosenpassEnabled"`
 	RosenpassPermissive           bool   `json:"rosenpassPermissive"`
+<<<<<<< HEAD
 	PQPSKMode                     bool   `json:"pqPskMode"`
+=======
+	MLKEMEnabled                  bool   `json:"mlkemEnabled"`
+	MLKEMStrict                   bool   `json:"mlkemStrict"`
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 	DisableClientRoutes           bool   `json:"disableClientRoutes"`
 	DisableServerRoutes           bool   `json:"disableServerRoutes"`
 	AllowServerSSH                *bool  `json:"allowServerSSH"`
@@ -73,6 +78,8 @@ func BuildRestrictions(policy *Policy) Restrictions {
 	r.MDM.RosenpassEnabled = policy.HasKey(KeyRosenpassEnabled)
 	r.MDM.PQPSKMode = policy.HasKey(KeyPQPSKMode)
 	r.MDM.RosenpassPermissive = policy.HasKey(KeyRosenpassPermissive)
+	r.MDM.MLKEMEnabled = policy.HasKey(KeyMLKEMEnabled)
+	r.MDM.MLKEMStrict = policy.HasKey(KeyMLKEMStrict)
 	r.MDM.DisableClientRoutes = policy.HasKey(KeyDisableClientRoutes)
 	r.MDM.DisableServerRoutes = policy.HasKey(KeyDisableServerRoutes)
 	r.MDM.DisableAutoConnect = policy.HasKey(KeyDisableAutoConnect)

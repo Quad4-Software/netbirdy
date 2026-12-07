@@ -1000,7 +1000,15 @@ func (g *BundleGenerator) addCommonConfigFields(configContent *strings.Builder) 
 	configContent.WriteString(fmt.Sprintf("DisableIPv6Discovery: %v\n", g.internalConfig.DisableIPv6Discovery))
 	configContent.WriteString(fmt.Sprintf("RosenpassEnabled: %v\n", g.internalConfig.RosenpassEnabled))
 	configContent.WriteString(fmt.Sprintf("RosenpassPermissive: %v\n", g.internalConfig.RosenpassPermissive))
+<<<<<<< HEAD
 	configContent.WriteString(fmt.Sprintf("PQPSKMode: %v\n", g.internalConfig.PQPSKMode))
+=======
+	configContent.WriteString(fmt.Sprintf("MLKEMEnabled: %v\n", g.internalConfig.MLKEMEnabled))
+	configContent.WriteString(fmt.Sprintf("MLKEMStrict: %v\n", g.internalConfig.MLKEMStrict))
+	mlkemEnabled, mlkemStrict := g.internalConfig.MLKEMInEffect()
+	configContent.WriteString(fmt.Sprintf("MLKEMEnabledInEffect: %v\n", mlkemEnabled))
+	configContent.WriteString(fmt.Sprintf("MLKEMStrictInEffect: %v\n", mlkemStrict))
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 	if g.internalConfig.ServerSSHAllowed != nil {
 		configContent.WriteString(fmt.Sprintf("ServerSSHAllowed: %v\n", *g.internalConfig.ServerSSHAllowed))
 	}

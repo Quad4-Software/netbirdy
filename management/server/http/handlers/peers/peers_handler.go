@@ -761,6 +761,8 @@ func toSinglePeerResponse(peer *nbpeer.Peer, groupsInfo []api.GroupMinimum, dnsD
 			ServerSshAllowed:      &peer.Meta.Flags.ServerSSHAllowed,
 			RemoteJobsAllowed:     &peer.Meta.Flags.RemoteJobsAllowed,
 			ServerVncAllowed:      &peer.Meta.Flags.ServerVNCAllowed,
+			PqMlkemEnabled:        &peer.Meta.Flags.PQMLKEMEnabled,
+			PqMlkemStrict:         &peer.Meta.Flags.PQMLKEMStrict,
 		},
 	}
 
@@ -826,6 +828,8 @@ func toPeerListItemResponse(peer *nbpeer.Peer, groupsInfo []api.GroupMinimum, dn
 			ServerSshAllowed:      &peer.Meta.Flags.ServerSSHAllowed,
 			RemoteJobsAllowed:     &peer.Meta.Flags.RemoteJobsAllowed,
 			ServerVncAllowed:      &peer.Meta.Flags.ServerVNCAllowed,
+			PqMlkemEnabled:        &peer.Meta.Flags.PQMLKEMEnabled,
+			PqMlkemStrict:         &peer.Meta.Flags.PQMLKEMStrict,
 		},
 	}
 }

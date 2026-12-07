@@ -64,6 +64,12 @@
       <string id="RosenpassPermissive_Name">Rosenpass permissive</string>
       <string id="RosenpassPermissive_Help">When enabled, the client falls back to plain WireGuard if a peer does not support Rosenpass; otherwise it refuses the connection.</string>
 
+      <string id="MLKEMEnabled_Name">Enable ML-KEM post-quantum key exchange</string>
+      <string id="MLKEMEnabled_Help">Experimental. When enabled, the client derives the WireGuard preshared key from a hybrid X25519 + ML-KEM-1024 exchange with peers that support it, and connects classically to the others unless strict mode is on. Enabling it turns Rosenpass off. Disabled turns it off, unless the NetBirdy Management settings require ML-KEM for the account. Overrides the device's --enable-pq-mlkem setting and the NB_ENABLE_PQ_MLKEM environment variable. Equivalent to --enable-pq-mlkem.</string>
+
+      <string id="MLKEMStrict_Name">ML-KEM strict mode</string>
+      <string id="MLKEMStrict_Help">Experimental. When enabled, the client blocks traffic to a peer until the ML-KEM key is established, so no peer is reached without post-quantum protection. Disabled lets the tunnel come up classically and upgrade once the exchange completes. Applies only while ML-KEM is enabled. Overrides the device's --pq-mlkem-strict setting and the NB_PQ_MLKEM_STRICT environment variable. Equivalent to --pq-mlkem-strict.</string>
+
       <string id="WireguardPort_Name">WireGuard port</string>
       <string id="WireguardPort_Help">UDP port used by the local WireGuard interface. Allowed range: 1-65535.</string>
       <string id="LazyConnection_Name">Lazy connections</string>
@@ -89,7 +95,7 @@
       <string id="BlockLANAccess_Help">When enabled, peers that use this device as a router or exit node cannot reach its local network. Equivalent to --block-lan-access.</string>
 
       <string id="DisableNotifications_Name">Disable notifications</string>
-      <string id="DisableNotifications_Help">When enabled, the NetBird desktop app shows no notifications. Disabled forces them on.</string>
+      <string id="DisableNotifications_Help">When enabled, the NetBirdy desktop app shows no notifications. Disabled forces them on.</string>
 
       <string id="NetworkMonitor_Name">Network monitor</string>
       <string id="NetworkMonitor_Help">When enabled, the client reconnects when the device's network changes. Disabled turns the monitor off. Equivalent to --network-monitor.</string>
@@ -98,10 +104,10 @@
       <string id="DisableIPv6Discovery_Help">When enabled, peer connections are negotiated over IPv4 only: no IPv6 connection candidates are gathered or used. It does not change the IPv6 overlay address.</string>
 
       <string id="MTU_Name">MTU</string>
-      <string id="MTU_Help">MTU of the NetBird network interface. Allowed range: 576-8192. Equivalent to --mtu.</string>
+      <string id="MTU_Help">MTU of the NetBirdy network interface. Allowed range: 576-8192. Equivalent to --mtu.</string>
 
       <string id="InterfaceName_Name">Interface name</string>
-      <string id="InterfaceName_Help">Name of the NetBird network interface. On macOS it must be utun followed by a number, for example utun100; an invalid name is ignored and the previous name is kept. Equivalent to --interface-name.</string>
+      <string id="InterfaceName_Help">Name of the NetBirdy network interface. On macOS it must be utun followed by a number, for example utun100; an invalid name is ignored and the previous name is kept. Equivalent to --interface-name.</string>
 
       <string id="DNSRouteInterval_Name">DNS route update interval</string>
       <string id="DNSRouteInterval_Help">How often routes for domain-based networks are refreshed, as a duration such as 30s, 1m or 1m30s. A value that is not a positive duration is ignored. Equivalent to --dns-router-interval.</string>
@@ -112,10 +118,10 @@
       <string id="ForceRelay_Help">When enabled, the client never tries a direct connection and reaches every peer through a relay. Disabled allows direct connections. Overrides the device's --force-relay setting and the NB_FORCE_RELAY environment variable. Equivalent to --force-relay.</string>
 
       <string id="EnableSSHRoot_Name">Allow SSH root login</string>
-      <string id="EnableSSHRoot_Help">When enabled, the NetBird SSH server accepts logins as root. Disabled refuses them. Applies while the SSH server is allowed. Equivalent to --enable-ssh-root.</string>
+      <string id="EnableSSHRoot_Help">When enabled, the NetBirdy SSH server accepts logins as root. Disabled refuses them. Applies while the SSH server is allowed. Equivalent to --enable-ssh-root.</string>
 
       <string id="EnableSSHSFTP_Name">Allow SSH file transfer (SFTP)</string>
-      <string id="EnableSSHSFTP_Help">When enabled, the NetBird SSH server offers SFTP file transfer. Disabled turns it off. Equivalent to --enable-ssh-sftp.</string>
+      <string id="EnableSSHSFTP_Help">When enabled, the NetBirdy SSH server offers SFTP file transfer. Disabled turns it off. Equivalent to --enable-ssh-sftp.</string>
 
       <string id="EnableSSHLocalPortForwarding_Name">Allow SSH local port forwarding</string>
       <string id="EnableSSHLocalPortForwarding_Help">When enabled, an SSH client can reach other services through this device (ssh -L). Disabled refuses it. Equivalent to --enable-ssh-local-port-forwarding.</string>
@@ -124,20 +130,20 @@
       <string id="EnableSSHRemotePortForwarding_Help">When enabled, an SSH client can make this device listen on a port and forward it back to the client (ssh -R). Disabled refuses it. Equivalent to --enable-ssh-remote-port-forwarding.</string>
 
       <string id="DisableSSHAuth_Name">Disable SSH user authentication</string>
-      <string id="DisableSSHAuth_Help">When enabled, the NetBird SSH server lets in any peer the access policy allows, with no user login. Disabled requires the login. Meant for hosts reached only by automation. Equivalent to --disable-ssh-auth.</string>
+      <string id="DisableSSHAuth_Help">When enabled, the NetBirdy SSH server lets in any peer the access policy allows, with no user login. Disabled requires the login. Meant for hosts reached only by automation. Equivalent to --disable-ssh-auth.</string>
 
       <string id="SSHJWTCacheTTL_Name">SSH login token cache</string>
-      <string id="SSHJWTCacheTTL_Help">How long, in seconds, this device keeps the login token it uses to open NetBird SSH sessions to other peers, so the user does not log in again for every connection. 0 disables the cache. Equivalent to --ssh-jwt-cache-ttl.</string>
+      <string id="SSHJWTCacheTTL_Help">How long, in seconds, this device keeps the login token it uses to open NetBirdy SSH sessions to other peers, so the user does not log in again for every connection. 0 disables the cache. Equivalent to --ssh-jwt-cache-ttl.</string>
       <string id="KeepConnectedOnQuit_Name">Keep connected when the app quits</string>
-      <string id="KeepConnectedOnQuit_Help">When enabled, quitting the NetBird desktop app leaves the connection up. Disabled disconnects on quit. The user cannot change it in the app.</string>
+      <string id="KeepConnectedOnQuit_Help">When enabled, quitting the NetBirdy desktop app leaves the connection up. Disabled disconnects on quit. The user cannot change it in the app.</string>
       <string id="DefaultLanguage_Name">Default app language</string>
-      <string id="DefaultLanguage_Help">Language code the NetBird desktop app switches to when this policy is first applied or its value changes, for example it, de or zh-CN. The user can pick another language afterwards. Supported: en, de, es, fr, gl, he, hu, it, ja, ko, pl, pt, ru, uk, zh-CN, zh-HK.</string>
+      <string id="DefaultLanguage_Help">Language code the NetBirdy desktop app switches to when this policy is first applied or its value changes, for example it, de or zh-CN. The user can pick another language afterwards. Supported: en, de, es, fr, gl, he, hu, it, ja, ko, pl, pt, ru, uk, zh-CN, zh-HK.</string>
       <string id="DefaultViewMode_Name">Default app view</string>
-      <string id="DefaultViewMode_Help">View the NetBird desktop app switches to when this policy is first applied or its value changes. The user can switch view afterwards. To lock the default view, use the policy that disables the advanced view instead.</string>
+      <string id="DefaultViewMode_Help">View the NetBirdy desktop app switches to when this policy is first applied or its value changes. The user can switch view afterwards. To lock the default view, use the policy that disables the advanced view instead.</string>
       <string id="DefaultViewMode_Default">Default</string>
       <string id="DefaultViewMode_Advanced">Advanced</string>
       <string id="DefaultTheme_Name">Default app theme</string>
-      <string id="DefaultTheme_Help">Theme the NetBird desktop app switches to when this policy is first applied or its value changes. The user can pick another theme afterwards.</string>
+      <string id="DefaultTheme_Help">Theme the NetBirdy desktop app switches to when this policy is first applied or its value changes. The user can pick another theme afterwards.</string>
       <string id="DefaultTheme_System">Follow the system</string>
       <string id="DefaultTheme_Light">Light</string>
       <string id="DefaultTheme_Dark">Dark</string>

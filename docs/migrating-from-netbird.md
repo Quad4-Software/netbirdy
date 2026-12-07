@@ -1,12 +1,12 @@
-# Migrating from NetBird
+# Migrating from NetBirdy
 
 NetBirdy uses the same configuration paths, state paths, wire protocol, and
-environment variables as NetBird. Most installs can be switched by replacing
+environment variables as NetBirdy. Most installs can be switched by replacing
 the package or container image.
 
 ## Linux client packages
 
-Install the NetBirdy `.deb` or `.rpm` over the existing NetBird package. The
+Install the NetBirdy `.deb` or `.rpm` over the existing NetBirdy package. The
 package declares the needed replace and conflict metadata. The installer stops
 the old `netbird` service, installs `netbirdy`, and leaves these paths in
 place:
@@ -15,7 +15,7 @@ place:
 - `/var/lib/netbird`
 
 `/usr/bin/netbird` remains as a compatibility symlink. To roll back, install
-the NetBird package again.
+the NetBirdy package again.
 
 ## Docker client
 
@@ -49,11 +49,11 @@ Changing them would break existing data, policies, scripts, and client builds.
 ## Behavior differences
 
 - Anonymous usage reporting is disabled.
-- Version and update checks use this repository's releases, not NetBird's
+- Version and update checks use this repository's releases, not NetBirdy's
   package services.
 - GeoLite database downloads are opt in. Set the URL variables documented in
   the configuration before expecting country or ASN data.
-- NetBird cloud service addresses remain compiled in for compatibility, but a
+- NetBirdy cloud service addresses remain compiled in for compatibility, but a
   self-hosted install should use its own management URL.
 
 See [offline mode](offline-mode.md) for the client behavior added by this

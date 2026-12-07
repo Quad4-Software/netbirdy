@@ -22,6 +22,7 @@ const (
 	PeerCapabilitySourcePrefixes      = nmdata.PeerCapabilitySourcePrefixes
 	PeerCapabilityIPv6Overlay         = nmdata.PeerCapabilityIPv6Overlay
 	PeerCapabilityComponentNetworkMap = nmdata.PeerCapabilityComponentNetworkMap
+	PeerCapabilityPQMLKEM             = nmdata.PeerCapabilityPQMLKEM
 )
 
 // Peer represents a machine connected to the network.
@@ -174,6 +175,9 @@ type Flags struct {
 	DisableIPv6         bool
 
 	LazyConnectionEnabled bool
+
+	PQMLKEMEnabled bool
+	PQMLKEMStrict  bool
 }
 
 // PeerSystemMeta is a metadata of a Peer machine system
@@ -604,6 +608,23 @@ func (p *Peer) FromAPITemporaryAccessRequest(a *api.PeerTemporaryAccessRequest) 
 	}
 }
 
+// PQMLKEMSetting is what a peer reports about ML-KEM: whether its binary supports it and its local mode.
+type PQMLKEMSetting struct {
+	Capable bool
+	Enabled bool
+	Strict  bool
+}
+
+// PQMLKEMSetting returns the peer's reported ML-KEM capability and local mode, which decide the
+// ML-KEM mode other peers expect it to run.
+func (p *Peer) PQMLKEMSetting() PQMLKEMSetting {
+	return PQMLKEMSetting{
+		Capable: p.HasCapability(PeerCapabilityPQMLKEM),
+		Enabled: p.Meta.Flags.PQMLKEMEnabled,
+		Strict:  p.Meta.Flags.PQMLKEMStrict,
+	}
+}
+
 func (f Flags) isEqual(other Flags) bool {
 	return f.RosenpassEnabled == other.RosenpassEnabled &&
 		f.RosenpassPermissive == other.RosenpassPermissive &&
@@ -618,5 +639,10 @@ func (f Flags) isEqual(other Flags) bool {
 		f.BlockInbound == other.BlockInbound &&
 		f.LazyConnectionEnabled == other.LazyConnectionEnabled &&
 		f.DisableIPv6 == other.DisableIPv6 &&
+<<<<<<< HEAD
 		f.PQPSKMode == other.PQPSKMode
+=======
+		f.PQMLKEMEnabled == other.PQMLKEMEnabled &&
+		f.PQMLKEMStrict == other.PQMLKEMStrict
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 }

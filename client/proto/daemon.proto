@@ -270,9 +270,18 @@ message LoginRequest {
   // leaves the stored value unchanged.
   optional bool force_relay = 46;
 
+<<<<<<< HEAD
   // pq_psk_mode selects the built-in post-quantum preshared key exchange:
   // auto, off, or require. Absent leaves the stored value unchanged.
   optional string pq_psk_mode = 47;
+=======
+  // pqMlkemEnabled turns on the ML-KEM post-quantum PSK exchange and
+  // pqMlkemStrict blocks peer traffic until its key is established. Strict
+  // applies only while ML-KEM is enabled. Absent leaves the stored value
+  // unchanged.
+  optional bool pqMlkemEnabled = 47;
+  optional bool pqMlkemStrict = 48;
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 }
 
 message LoginResponse {
@@ -433,8 +442,16 @@ message GetConfigResponse {
 
   bool force_relay = 32;
 
+<<<<<<< HEAD
   // pq_psk_mode settings value.
   string pq_psk_mode = 33;
+=======
+  // pqMlkemEnabled and pqMlkemStrict are the stored profile values, after any
+  // MDM override. The NB_ENABLE_PQ_MLKEM and NB_PQ_MLKEM_STRICT environment
+  // variables of the daemon are not reflected here.
+  bool pqMlkemEnabled = 33;
+  bool pqMlkemStrict = 34;
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 }
 
 
@@ -476,6 +493,8 @@ message LocalPeerState {
   repeated string networks = 7;
   string ipv6 = 8;
   int32 wgPort = 9;
+  bool mlkemEnabled = 10;
+  bool mlkemStrict = 11;
 }
 
 // SignalState contains the latest state of a signal connection
@@ -886,10 +905,20 @@ message SetConfigRequest {
   // force_relay skips direct connections and always uses a relay. Absent
   // leaves the stored value unchanged.
   optional bool force_relay = 41;
+<<<<<<< HEAD
   // pq_psk_mode selects the built-in post-quantum preshared key exchange:
   // auto, off, or require. Absent leaves the stored value unchanged.
   optional string pq_psk_mode = 42;
 
+=======
+
+  // pqMlkemEnabled turns on the ML-KEM post-quantum PSK exchange and
+  // pqMlkemStrict blocks peer traffic until its key is established. Strict
+  // applies only while ML-KEM is enabled. Absent leaves the stored value
+  // unchanged.
+  optional bool pqMlkemEnabled = 42;
+  optional bool pqMlkemStrict = 43;
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 }
 
 message SetConfigResponse{}

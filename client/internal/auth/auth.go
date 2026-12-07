@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/netbirdio/netbird/client/internal/pqkem"
 	"github.com/netbirdio/netbird/client/internal/profilemanager"
 	"github.com/netbirdio/netbird/client/ssh"
 	"github.com/netbirdio/netbird/client/system"
@@ -375,7 +376,12 @@ func (a *Auth) setSystemInfoFlags(info *system.Info) {
 		a.config.DisableSSHAuth,
 		a.config.RemoteJobsAllowed,
 	)
+<<<<<<< HEAD
 	info.PQPSKMode = a.config.PQPSKMode
+=======
+	local := pqkem.ModeOf(a.config.MLKEMInEffect())
+	info.SetPQMLKEM(local.Enabled(), local.Strict())
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 }
 
 // reconnect closes the current connection and creates a new one

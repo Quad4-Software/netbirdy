@@ -804,7 +804,7 @@ func (s *SqlStore) getAccount(ctx context.Context, accountID string) (*types.Acc
 			settings_local_mfa_enabled, settings_metrics_push_enabled, settings_agent_network_only,
 			settings_peer_hostname_collision_rejected,
 			settings_dashboard_features, settings_auto_update_version, settings_auto_update_always,
-			settings_peer_expose_enabled, settings_peer_expose_groups,
+			settings_peer_expose_enabled, settings_peer_expose_groups, settings_pq_mlkem_mode,
 			-- Embedded ExtraSettings
 			settings_extra_peer_approval_enabled, settings_extra_user_approval_required,
 			settings_extra_integrated_validator, settings_extra_integrated_validator_groups
@@ -837,6 +837,7 @@ func (s *SqlStore) getAccount(ctx context.Context, accountID string) (*types.Acc
 		autoUpdateAlways                 sql.NullBool
 		peerExposeEnabled                sql.NullBool
 		peerExposeGroups                 sql.NullString
+		sPQMLKEMMode                     sql.NullString
 		sExtraPeerApprovalEnabled        sql.NullBool
 		sExtraUserApprovalRequired       sql.NullBool
 		sExtraIntegratedValidator        sql.NullString
@@ -863,7 +864,7 @@ func (s *SqlStore) getAccount(ctx context.Context, accountID string) (*types.Acc
 		&sLocalMFAEnabled, &sMetricsPushEnabled, &sAgentNetworkOnly,
 		&sPeerHostnameCollisionRejected,
 		&sDashboardFeatures, &autoUpdateVersion, &autoUpdateAlways,
-		&peerExposeEnabled, &peerExposeGroups,
+		&peerExposeEnabled, &peerExposeGroups, &sPQMLKEMMode,
 		&sExtraPeerApprovalEnabled, &sExtraUserApprovalRequired,
 		&sExtraIntegratedValidator, &sExtraIntegratedValidatorGroups,
 	)
@@ -926,11 +927,16 @@ func (s *SqlStore) getAccount(ctx context.Context, accountID string) (*types.Acc
 	if sLazyConnectionEnabled.Valid {
 		account.Settings.LazyConnectionEnabled = sLazyConnectionEnabled.Bool
 	}
+<<<<<<< HEAD
 	if sErrorReportingEnabled.Valid {
 		account.Settings.ErrorReportingEnabled = sErrorReportingEnabled.Bool
 	}
 	if sErrorReportingDSN.Valid {
 		account.Settings.ErrorReportingDSN = sErrorReportingDSN.String
+=======
+	if sPQMLKEMMode.Valid {
+		account.Settings.PQMLKEMMode = types.PQMLKEMMode(sPQMLKEMMode.String)
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 	}
 	if sLocalMFAEnabled.Valid {
 		account.Settings.LocalMfaEnabled = sLocalMFAEnabled.Bool

@@ -51,6 +51,7 @@ const (
 	KeyPreSharedKey        = "preSharedKey"
 	KeyRosenpassEnabled    = "rosenpassEnabled"
 	KeyRosenpassPermissive = "rosenpassPermissive"
+<<<<<<< HEAD
 	// KeyPQPSKMode enforces the built-in post-quantum preshared key exchange
 	// mode: auto, off, or require.
 	KeyPQPSKMode     = "pqPskMode"
@@ -61,6 +62,17 @@ const (
 	// from the profile config or an RPC, the key file must stay root-owned.
 	KeyClientCertFile      = "clientCertFile"
 	KeyClientCertKeyFile   = "clientCertKeyFile"
+=======
+	// KeyMLKEMEnabled and KeyMLKEMStrict enforce the ML-KEM post-quantum PSK
+	// exchange and its fail-closed mode. Either wins over NB_ENABLE_PQ_MLKEM and
+	// NB_PQ_MLKEM_STRICT in the daemon environment. Strict applies only while
+	// ML-KEM is enabled. An unreadable mlkemStrict is enforced as true. An
+	// unreadable mlkemEnabled is dropped: turning it on would replace strict
+	// Rosenpass with permissive ML-KEM.
+	KeyMLKEMEnabled        = "mlkemEnabled"
+	KeyMLKEMStrict         = "mlkemStrict"
+	KeyWireguardPort       = "wireguardPort"
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 	KeyEnableLocalMetrics  = "enableLocalMetrics"
 	KeyLocalMetricsAddress = "localMetricsAddress"
 

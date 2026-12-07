@@ -361,6 +361,7 @@ func (s *Server) Start() error {
 
 	s.statusRecorder.UpdateManagementAddress(config.ManagementURL.String())
 	s.statusRecorder.UpdateRosenpass(config.RosenpassEnabled, config.RosenpassPermissive)
+	s.statusRecorder.UpdateMLKEM(config.MLKEMInEffect())
 	s.localMetrics.Reconcile(config.LocalMetricsEnabled, config.LocalMetricsAddress)
 
 	if s.sessionWatcher == nil {
@@ -667,7 +668,12 @@ func (s *Server) setConfigInputFromRequest(msg *proto.SetConfigRequest, resolved
 
 	config.RosenpassEnabled = msg.RosenpassEnabled
 	config.RosenpassPermissive = msg.RosenpassPermissive
+<<<<<<< HEAD
 	config.PQPSKMode = msg.PqPskMode
+=======
+	config.MLKEMEnabled = msg.PqMlkemEnabled
+	config.MLKEMStrict = msg.PqMlkemStrict
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 	config.LocalMetricsEnabled = msg.EnableLocalMetrics
 	config.LocalMetricsAddress = msg.LocalMetricsAddress
 	config.DisableAutoConnect = msg.DisableAutoConnect
@@ -1272,6 +1278,7 @@ func (s *Server) Up(callerCtx context.Context, msg *proto.UpRequest) (*proto.UpR
 
 	s.statusRecorder.UpdateManagementAddress(s.config.ManagementURL.String())
 	s.statusRecorder.UpdateRosenpass(s.config.RosenpassEnabled, s.config.RosenpassPermissive)
+	s.statusRecorder.UpdateMLKEM(s.config.MLKEMInEffect())
 	s.localMetrics.Reconcile(s.config.LocalMetricsEnabled, s.config.LocalMetricsAddress)
 
 	s.clientRunning = true
@@ -1974,6 +1981,8 @@ func (s *Server) buildStatusResponse(ctx context.Context, msg *proto.StatusReque
 
 	s.statusRecorder.UpdateManagementAddress(s.config.ManagementURL.String())
 	s.statusRecorder.UpdateRosenpass(s.config.RosenpassEnabled, s.config.RosenpassPermissive)
+	// The ML-KEM mode is not refreshed here: the running engine sets it with the
+	// Management floor applied, which the local setting alone would hide.
 
 	if msg.GetFullPeerStatus {
 		s.runProbes(ctx, msg.ShouldRunProbes)
@@ -2668,6 +2677,8 @@ func configResponseFromProfile(cfg *profilemanager.Config) *proto.GetConfigRespo
 		DisableSSHAuth:                disableSSHAuth,
 		SshJWTCacheTTL:                sshJWTCacheTTL,
 		ForceRelay:                    cfg.ForceRelay,
+		PqMlkemEnabled:                cfg.MLKEMEnabled,
+		PqMlkemStrict:                 cfg.MLKEMStrict,
 		MDMManagedFields:              cfg.Policy().ManagedKeys(),
 	}
 }

@@ -511,9 +511,14 @@ func setupSetConfigReq(customDNSAddressConverted []byte, cmd *cobra.Command, pro
 	if cmd.Flag(rosenpassPermissiveFlag).Changed {
 		req.RosenpassPermissive = &rosenpassPermissive
 	}
+<<<<<<< HEAD
 	if !setPQPSKModeField(cmd, func(mode string) { req.PqPskMode = &mode }) {
 		return nil
 	}
+=======
+	setBoolPtrIfChanged(cmd, enablePQMLKEMFlag, &req.PqMlkemEnabled, pqMLKEMEnabled)
+	setBoolPtrIfChanged(cmd, pqMLKEMStrictFlag, &req.PqMlkemStrict, pqMLKEMStrict)
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 	setSSHSetConfigFields(&req, cmd)
 	setBoolPtrIfChanged(cmd, remoteJobsAllowedFlag, &req.RemoteJobsAllowed, remoteJobsAllowed)
 	setVNCSetConfigFields(&req, cmd)
@@ -610,9 +615,14 @@ func setupConfig(customDNSAddressConverted []byte, cmd *cobra.Command, configFil
 	if cmd.Flag(rosenpassPermissiveFlag).Changed {
 		ic.RosenpassPermissive = &rosenpassPermissive
 	}
+<<<<<<< HEAD
 	if !setPQPSKModeField(cmd, func(mode string) { ic.PQPSKMode = &mode }) {
 		return nil, fmt.Errorf("invalid configuration")
 	}
+=======
+	setBoolPtrIfChanged(cmd, enablePQMLKEMFlag, &ic.MLKEMEnabled, pqMLKEMEnabled)
+	setBoolPtrIfChanged(cmd, pqMLKEMStrictFlag, &ic.MLKEMStrict, pqMLKEMStrict)
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 
 	if cmd.Flag(serverSSHAllowedFlag).Changed {
 		ic.ServerSSHAllowed = &serverSSHAllowed
@@ -809,6 +819,8 @@ func setupLoginRequest(providedSetupKey string, customDNSAddressConverted []byte
 	if cmd.Flag(rosenpassPermissiveFlag).Changed {
 		loginRequest.RosenpassPermissive = &rosenpassPermissive
 	}
+	setBoolPtrIfChanged(cmd, enablePQMLKEMFlag, &loginRequest.PqMlkemEnabled, pqMLKEMEnabled)
+	setBoolPtrIfChanged(cmd, pqMLKEMStrictFlag, &loginRequest.PqMlkemStrict, pqMLKEMStrict)
 
 	if !setPQPSKModeField(cmd, func(mode string) { loginRequest.PqPskMode = &mode }) {
 		return nil, fmt.Errorf("invalid configuration")

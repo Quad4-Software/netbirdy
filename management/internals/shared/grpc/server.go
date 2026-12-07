@@ -747,7 +747,12 @@ func extractPeerMeta(ctx context.Context, meta *proto.PeerSystemMeta) nbpeer.Pee
 			BlockInbound:          meta.GetFlags().GetBlockInbound(),
 			LazyConnectionEnabled: meta.GetFlags().GetLazyConnectionEnabled(),
 			DisableIPv6:           meta.GetFlags().GetDisableIPv6(),
+<<<<<<< HEAD
 			PQPSKMode:             cleanClientString(meta.GetFlags().GetPqPskMode()),
+=======
+			PQMLKEMEnabled:        meta.GetFlags().GetPqMlkemEnabled(),
+			PQMLKEMStrict:         meta.GetFlags().GetPqMlkemStrict(),
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 		},
 		Files:              files,
 		Capabilities:       capabilitiesToInt32(meta.GetCapabilities()),

@@ -14,7 +14,7 @@ Configuration and data remain in the Podman volumes.
 ## Linux packages
 
 Upgrade with the system package manager. The NetBirdy package replaces the
-NetBird package and keeps the same configuration, state directory, system
+NetBirdy package and keeps the same configuration, state directory, system
 user, and service compatibility names. See
 [migrating-from-netbird.md](migrating-from-netbird.md).
 

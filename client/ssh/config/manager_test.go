@@ -283,8 +283,8 @@ func TestRenderPeerConfig(t *testing.T) {
 	// A path with a space cannot be fixed on the Match line (ssh_config has no portable
 	// nested quoting), so the block is dead. The output must say so in a comment, and
 	// the ProxyCommand path is quoted so it works if the exec guard is ever dropped.
-	spaceWarning := "# WARNING: the NetBird executable path contains a space, so OpenSSH skips this block\n" +
-		"# and native ssh bypasses the NetBird proxy for these peers.\n"
+	spaceWarning := "# WARNING: the NetBirdy executable path contains a space, so OpenSSH skips this block\n" +
+		"# and native ssh bypasses the NetBirdy proxy for these peers.\n"
 
 	tests := []struct {
 		name      string
@@ -292,8 +292,8 @@ func TestRenderPeerConfig(t *testing.T) {
 		proxyExec string
 		prefix    string
 	}{
-		{"path without space", `C:\PROGRA~1\NetBird\netbird.exe`, `C:\PROGRA~1\NetBird\netbird.exe`, ""},
-		{"path with space", `C:\Program Files\NetBird\netbird.exe`, `"C:\Program Files\NetBird\netbird.exe"`, spaceWarning},
+		{"path without space", `C:\PROGRA~1\NetBirdy\netbird.exe`, `C:\PROGRA~1\NetBirdy\netbird.exe`, ""},
+		{"path with space", `C:\Program Files\NetBirdy\netbird.exe`, `"C:\Program Files\NetBirdy\netbird.exe"`, spaceWarning},
 	}
 
 	for _, tt := range tests {

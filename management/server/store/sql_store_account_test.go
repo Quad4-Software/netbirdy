@@ -288,7 +288,11 @@ func Test_AccountSettings_SaveAndRetrieve(t *testing.T) {
 		settings := types.Settings{}
 		numOfExportedFields, err := populateFields.PopulateAll(reflect.ValueOf(&settings).Elem())
 		assert.NoError(t, err)
+<<<<<<< HEAD
 		assert.Equal(t, 30, numOfExportedFields)
+=======
+		assert.Equal(t, 29, numOfExportedFields)
+>>>>>>> upstream/v0.85.0-canary.pr-7098.2
 		account.Settings = &settings
 
 		err = store.SaveAccount(context.Background(), account)
