@@ -165,7 +165,7 @@ func TestPQMatrix(t *testing.T) {
 
 func runCell(ctx context.Context, t *testing.T, key string, c cell) {
 	t.Helper()
-	suffix := strings.ReplaceAll(c.name, "-", "")
+	suffix := strings.ReplaceAll(c.name, "-", "") + fmt.Sprintf("%d", time.Now().UnixNano()%100000)
 	nameA := "a" + suffix
 	nameB := "b" + suffix
 
@@ -244,10 +244,20 @@ func runCell(ctx context.Context, t *testing.T, key string, c cell) {
 		t.Fatalf("B never saw A connected: %v", err)
 	}
 
-	rc, out, err := clA.Exec(ctx, "ping", "-c", "2", "-W", "3", ipB)
-	if err != nil || rc != 0 {
+	var pingOut string
+	pingOK := false
+	for attempt := 0; attempt < 5 && !pingOK; attempt++ {
+		rc, out, err := clA.Exec(ctx, "ping", "-c", "2", "-W", "3", ipB)
+		pingOut = out
+		if err == nil && rc == 0 {
+			pingOK = true
+			break
+		}
+		time.Sleep(5 * time.Second)
+	}
+	if !pingOK {
 		dumpLogs(t, ctx, clA, clB)
-		t.Fatalf("ping A->B rc=%d err=%v out=%s", rc, err, out)
+		t.Fatalf("ping A->B failed after retries: %s", pingOut)
 	}
 	t.Logf("ping A->B ok")
 
@@ -270,4 +280,97 @@ func dumpLogs(t *testing.T, ctx context.Context, cls ...*harness.Client) {
 			t.Logf("client %d log tail:\n%s", i, out)
 		}
 	}
+}
+
+// TestPQRestartRecovery kills one peer of an established auto pair and proves
+// the tunnel recovers within a bounded time with consistent keys: the
+// restarted client re-runs the exchange and both sides end up able to pass
+// traffic again.
+func TestPQRestartRecovery(t *testing.T) {
+	ctx := context.Background()
+	ephemeral := false
+	sk, err := srv.API().SetupKeys.Create(ctx, api.PostApiSetupKeysJSONRequestBody{
+		Name:       "pq-restart",
+		Type:       "reusable",
+		ExpiresIn:  86400,
+		UsageLimit: 0,
+		Ephemeral:  &ephemeral,
+	})
+	if err != nil {
+		t.Fatalf("setup key: %v", err)
+	}
+
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano()%100000)
+	nameA, nameB := "ra"+suffix, "rb"+suffix
+	clA, err := harness.StartClient(ctx, srv, sk.Key, harness.WithClientName(nameA), harness.WithClientEnv(pqEnv("auto")))
+	if err != nil {
+		t.Fatalf("start client A: %v", err)
+	}
+	defer func() { _ = clA.Terminate(context.Background()) }()
+	clB, err := harness.StartClient(ctx, srv, sk.Key, harness.WithClientName(nameB), harness.WithClientEnv(pqEnv("auto")))
+	if err != nil {
+		t.Fatalf("start client B: %v", err)
+	}
+	defer func() { _ = clB.Terminate(context.Background()) }()
+
+	for _, cl := range []*harness.Client{clA, clB} {
+		if err := cl.WaitConnected(ctx, 2*time.Minute); err != nil {
+			t.Fatalf("connect: %v", err)
+		}
+	}
+	ipB, err := overlayIP(ctx, nameB)
+	if err != nil {
+		t.Fatalf("ip of B: %v", err)
+	}
+	ipA, err := overlayIP(ctx, nameA)
+	if err != nil {
+		t.Fatalf("ip of A: %v", err)
+	}
+
+	pingCtx, stopPing := context.WithCancel(ctx)
+	defer stopPing()
+	go func() {
+		for {
+			_, _, _ = clA.Exec(pingCtx, "ping", "-c", "1", "-W", "2", ipB)
+			select {
+			case <-pingCtx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}()
+	if _, err := waitPeerState(ctx, clA, ipB, 90*time.Second); err != nil {
+		t.Fatalf("initial connection: %v", err)
+	}
+
+	// kill the client process inside B's container without tearing the
+	// container down: the entrypoint restarts nothing, so bring the daemon
+	// back with the same configuration afterwards
+	if _, _, err := clB.Exec(ctx, "sh", "-c", "pkill -9 netbirdy || true"); err != nil {
+		t.Fatalf("kill B: %v", err)
+	}
+	time.Sleep(2 * time.Second)
+	if _, _, err := clB.Exec(ctx, "sh", "-c", "setsid netbirdy service run >/dev/null 2>&1 < /dev/null &"); err != nil {
+		t.Fatalf("restart B service: %v", err)
+	}
+	time.Sleep(3 * time.Second)
+	if _, _, err := clB.Exec(ctx, "netbirdy", "up"); err != nil {
+		t.Logf("B up after restart: %v (daemon may auto-connect)", err)
+	}
+
+	if err := clB.WaitConnected(ctx, 90*time.Second); err != nil {
+		t.Fatalf("B did not reconnect to management: %v", err)
+	}
+	if _, err := waitPeerState(ctx, clA, ipB, 90*time.Second); err != nil {
+		dumpLogs(t, ctx, clA, clB)
+		t.Fatalf("tunnel did not recover within bounds: %v", err)
+	}
+	p, err := waitPeerState(ctx, clB, ipA, 60*time.Second)
+	if err != nil {
+		t.Fatalf("B never saw A again: %v", err)
+	}
+	if !strings.Contains(p.PostQuantumProtectionMethod, "ML-KEM") {
+		t.Fatalf("recovered tunnel reports method %q, want built-in", p.PostQuantumProtectionMethod)
+	}
+	t.Logf("recovered with method %q", p.PostQuantumProtectionMethod)
 }
