@@ -104,3 +104,25 @@ Re-run with:
 ```sh
 go test ./client/internal/pqpsk/ -run xxx -bench . -benchtime 100x
 ```
+
+## Relay connect latency and soak
+
+`TestSoakConcurrentConnects` and `TestSoakConnectCycles` in
+`shared/relay/client` are gated behind NB_SOAK=1 and measure a real
+in-process relay server. On the shared test machine, run at a deliberately
+modest level (hundreds of clients, not the thousands a dedicated host
+sustains):
+
+- 200 concurrent clients connect with zero failures in 95 ms wall time,
+  p50 connect latency 60 ms, p99 94 ms.
+- Holding 200 connections idle for 30 seconds costs about 8 goroutines and
+  91 KiB of heap per connection.
+- 10000 connect/disconnect cycles leave goroutines flat at baseline and
+  heap in use no higher than at the start, so neither the client nor the
+  server leaks across churn.
+
+Re-run with:
+
+```sh
+NB_SOAK=1 go test -run TestSoak ./shared/relay/client/ -v
+```
