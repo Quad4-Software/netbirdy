@@ -6,22 +6,14 @@ import (
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 )
 
-// TestPQSessionDefaultOffIsInert asserts that a zero-value configuration, as
-// produced by mobile and embedded callers that never heard of the mode,
-// leaves the post-quantum exchange inert: no session, no advertised key
-// material, no behavior change. The exchange is opt-in through auto or
-// require until mixed-version runtime testing completes.
-func TestPQSessionDefaultOffIsInert(t *testing.T) {
-	conn := &Conn{config: ConnConfig{}}
+// TestPQSessionExplicitOffIsInert asserts that an explicit off leaves the
+// post-quantum exchange inert: no session, no advertised key material, no
+// behavior change. The zero value means auto like the flag default, so only
+// an explicit opt-out disables the exchange.
+func TestPQSessionExplicitOffIsInert(t *testing.T) {
+	conn := &Conn{config: ConnConfig{PQPSKMode: PQPSKModeOff}}
 	if sess := conn.newPQSession(); sess != nil {
-		t.Fatalf("zero-value configuration must not start the post-quantum exchange")
-	}
-
-	for _, mode := range []PQPSKMode{PQPSKModeOff, ""} {
-		conn := &Conn{config: ConnConfig{PQPSKMode: mode}}
-		if sess := conn.newPQSession(); sess != nil {
-			t.Fatalf("mode %q must not start the post-quantum exchange", mode)
-		}
+		t.Fatalf("explicit off must not start the post-quantum exchange")
 	}
 }
 

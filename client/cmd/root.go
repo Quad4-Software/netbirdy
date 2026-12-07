@@ -238,7 +238,7 @@ func init() {
 	)
 	upCmd.PersistentFlags().BoolVar(&rosenpassEnabled, enableRosenpassFlag, false, "[Deprecated] Enable Rosenpass feature. If enabled, the connection will be post-quantum secured via Rosenpass.")
 	upCmd.PersistentFlags().BoolVar(&rosenpassPermissive, rosenpassPermissiveFlag, false, "[Deprecated] Enable Rosenpass in permissive mode to allow this peer to accept WireGuard connections without requiring Rosenpass functionality from peers that do not have Rosenpass enabled.")
-	upCmd.PersistentFlags().StringVar(&pqPSKMode, pqPSKModeFlag, pqPSKModeDefault(), "built-in post-quantum preshared key exchange: auto uses it when both peers support it, require refuses peers that cannot complete it, off disables it (default off while mixed-version testing is incomplete)")
+	upCmd.PersistentFlags().StringVar(&pqPSKMode, pqPSKModeFlag, pqPSKModeDefault(), "built-in post-quantum preshared key exchange: auto uses it when both peers support it, require refuses peers that cannot complete it, off disables it")
 	upCmd.PersistentFlags().BoolVar(&autoConnectDisabled, disableAutoConnectFlag, false, "Disables auto-connect feature. If enabled, then the client won't connect automatically when the service starts.")
 	upCmd.PersistentFlags().BoolVar(&localMetricsEnabled, enableLocalMetricsFlag, false, "Enables a local Prometheus /metrics endpoint exposing connection state (peers, latency, P2P vs relay).")
 	upCmd.PersistentFlags().StringVar(&localMetricsAddr, localMetricsAddressFlag, localmetrics.DefaultListenAddress, "Listen address of the local Prometheus /metrics endpoint.")
@@ -610,20 +610,19 @@ func isServiceCmd(cmd *cobra.Command) bool {
 
 // pqPSKModeDefault resolves the default post-quantum exchange mode, with the
 // environment override applied before the flag default so an explicit flag
-// always wins. The default is off while mixed-version runtime testing is
-// incomplete; the exchange is opt-in through auto or require. An unparseable
-// value is logged and ignored, falling back to the default.
+// always wins. An unparseable value is logged and ignored, falling back to
+// auto rather than silently weakening the default.
 func pqPSKModeDefault() string {
 	val := os.Getenv(envPQPSKMode)
 	if val == "" {
-		return "off"
+		return "auto"
 	}
 	switch val {
 	case "auto", "off", "require":
 		return val
 	default:
-		log.Warnf("ignoring unknown %s value %q, falling back to off", envPQPSKMode, val)
-		return "off"
+		log.Warnf("ignoring unknown %s value %q, falling back to auto", envPQPSKMode, val)
+		return "auto"
 	}
 }
 
