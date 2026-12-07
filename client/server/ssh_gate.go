@@ -460,9 +460,9 @@ func sameManagementURL(stored *url.URL, requested string) bool {
 }
 
 // pqPSKModeRank orders the modes by protection strength so a request can be
-// judged as a lowering or not. Unknown values rank as auto: they are rejected
-// before reaching the stored configuration, so they never reach this gate as
-// a stored value.
+// judged as a lowering or not. Unknown values rank lowest, so a garbage
+// requested value always looks like a lowering and stays behind the privilege
+// gate instead of slipping through as an upgrade.
 func pqPSKModeRank(mode string) int {
 	switch mode {
 	case "require":

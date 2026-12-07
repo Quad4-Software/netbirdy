@@ -235,6 +235,77 @@ func TestRequirePrivilegeForConfigChange_SSHFlags(t *testing.T) {
 	}
 }
 
+func TestRequirePrivilegeForConfigChange_PQPSKMode(t *testing.T) {
+	tests := []struct {
+		name       string
+		stored     *profilemanager.Config
+		change     privilegedConfigChange
+		privileged bool
+		wantDeny   bool
+	}{
+		{
+			name:     "dropping auto to off unprivileged is refused",
+			stored:   &profilemanager.Config{PQPSKMode: "auto"},
+			change:   privilegedConfigChange{pqPSKMode: strPtr("off")},
+			wantDeny: true,
+		},
+		{
+			name:       "dropping auto to off as root is allowed",
+			stored:     &profilemanager.Config{PQPSKMode: "auto"},
+			change:     privilegedConfigChange{pqPSKMode: strPtr("off")},
+			privileged: true,
+		},
+		{
+			name:     "dropping require to auto unprivileged is refused",
+			stored:   &profilemanager.Config{PQPSKMode: "require"},
+			change:   privilegedConfigChange{pqPSKMode: strPtr("auto")},
+			wantDeny: true,
+		},
+		{
+			name:   "raising off to auto is not guarded",
+			stored: &profilemanager.Config{PQPSKMode: "off"},
+			change: privilegedConfigChange{pqPSKMode: strPtr("auto")},
+		},
+		{
+			name:   "raising auto to require is not guarded",
+			stored: &profilemanager.Config{PQPSKMode: "auto"},
+			change: privilegedConfigChange{pqPSKMode: strPtr("require")},
+		},
+		{
+			name:   "restating the stored mode is not a change",
+			stored: &profilemanager.Config{PQPSKMode: "off"},
+			change: privilegedConfigChange{pqPSKMode: strPtr("off")},
+		},
+		{
+			name:     "an unset stored mode behaves as auto, so dropping to off is refused",
+			stored:   &profilemanager.Config{},
+			change:   privilegedConfigChange{pqPSKMode: strPtr("off")},
+			wantDeny: true,
+		},
+		{
+			name:     "a garbage requested mode ranks lowest and stays behind the gate",
+			stored:   &profilemanager.Config{PQPSKMode: "auto"},
+			change:   privilegedConfigChange{pqPSKMode: strPtr("garbage")},
+			wantDeny: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := userCtx()
+			if tt.privileged {
+				ctx = rootCtx()
+			}
+			err := requirePrivilegeForConfigChange(ctx, tt.stored, nil, tt.change)
+			if tt.wantDeny {
+				assertDenied(t, err)
+				return
+			}
+			assertAllowed(t, err)
+		})
+	}
+}
+
 func TestRequirePrivilegeForConfigChange_LocalMetrics(t *testing.T) {
 	exposed := &profilemanager.Config{LocalMetricsEnabled: true, LocalMetricsAddress: "0.0.0.0:9191"}
 
