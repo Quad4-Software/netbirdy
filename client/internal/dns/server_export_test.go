@@ -5,6 +5,11 @@ import (
 )
 
 func TestGetServerDns(t *testing.T) {
+	// the server is a process-wide singleton; reset it so repetition (-count)
+	// and neighboring tests see the same starting state
+	setServerDns(nil)
+	t.Cleanup(func() { setServerDns(nil) })
+
 	_, err := GetServerDns()
 	if err == nil {
 		t.Errorf("invalid dns server instance")
