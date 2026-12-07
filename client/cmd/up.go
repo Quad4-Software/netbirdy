@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"os"
 	"runtime"
 	"strings"
 	"time"
@@ -759,11 +760,11 @@ func setSSHLoginFields(req *proto.LoginRequest, cmd *cobra.Command) {
 
 // setVNCLoginFields is setSSHLoginFields for the VNC server flags.
 // setPQPSKModeField carries the post-quantum exchange mode into a request
-// when the flag was explicitly set, validating it first. Returns false when
-// the value is invalid; the caller must abort rather than connect with a
-// mode the user did not ask for.
+// when the flag was explicitly set or the environment override is present,
+// validating it first. Returns false when the value is invalid; the caller
+// must abort rather than connect with a mode the user did not ask for.
 func setPQPSKModeField(cmd *cobra.Command, assign func(mode string)) bool {
-	if !cmd.Flag(pqPSKModeFlag).Changed {
+	if !cmd.Flag(pqPSKModeFlag).Changed && os.Getenv(envPQPSKMode) == "" {
 		return true
 	}
 	if err := validatePQPSKMode(pqPSKMode); err != nil {
