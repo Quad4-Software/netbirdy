@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -38,7 +39,9 @@ type Client struct {
 
 // clientOptions is what the ClientOption values assemble.
 type clientOptions struct {
-	name string
+	name  string
+	image string
+	env   map[string]string
 }
 
 // ClientOption adjusts how StartClient runs the client.
@@ -55,6 +58,19 @@ func WithClientName(name string) ClientOption {
 	return func(o *clientOptions) { o.name = name }
 }
 
+// WithClientImage runs the client from the given image instead of the build of
+// this branch. It exists for mixed-version suites, which tag older builds under
+// their own names and run them against the current server.
+func WithClientImage(image string) ClientOption {
+	return func(o *clientOptions) { o.image = image }
+}
+
+// WithClientEnv adds environment variables to the client container, layered
+// over the enrolment defaults.
+func WithClientEnv(env map[string]string) ClientOption {
+	return func(o *clientOptions) { o.env = env }
+}
+
 // StartClient builds the client image and runs it on the combined server's
 // network, joining via the given setup key. The image entrypoint brings the
 // daemon up automatically; callers wait for connectivity with WaitConnected /
@@ -65,9 +81,25 @@ func StartClient(ctx context.Context, c *Combined, setupKey string, opts ...Clie
 		opt(&o)
 	}
 
-	clientImage, err := ClientImage(ctx)
-	if err != nil {
-		return nil, err
+	clientImage := o.image
+	if clientImage == "" {
+		var err error
+		clientImage, err = ClientImage(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	env := map[string]string{
+		"NB_MANAGEMENT_URL": combinedExposedURL,
+		"NB_SETUP_KEY":      setupKey,
+		"NB_LOG_LEVEL":      "info",
+		// Match the proxy: the combined relay is WebSocket-only, so the
+		// client must use WS transport to keep a stable relay link to it.
+		"NB_RELAY_TRANSPORT": "ws",
+	}
+	for k, v := range o.env {
+		env[k] = v
 	}
 
 	req := testcontainers.ContainerRequest{
@@ -78,16 +110,19 @@ func StartClient(ctx context.Context, c *Combined, setupKey string, opts ...Clie
 		Hostname:       o.name,
 		Networks:       []string{c.network.Name},
 		NetworkAliases: map[string][]string{c.network.Name: {o.name}},
-		Env: map[string]string{
-			"NB_MANAGEMENT_URL": combinedExposedURL,
-			"NB_SETUP_KEY":      setupKey,
-			"NB_LOG_LEVEL":      "info",
-			// Match the proxy: the combined relay is WebSocket-only, so the
-			// client must use WS transport to keep a stable relay link to it.
-			"NB_RELAY_TRANSPORT": "ws",
-		},
+		Env:            env,
 		HostConfigModifier: func(hc *container.HostConfig) {
-			hc.CapAdd = append(hc.CapAdd, "NET_ADMIN", "SYS_ADMIN", "SYS_RESOURCE")
+			// NET_RAW for the wireguard raw sockets, SYS_ADMIN for the mount
+			// operations in userspace mode, and the tun device where the host
+			// has one, so both kernel and userspace paths can come up.
+			hc.CapAdd = append(hc.CapAdd, "NET_ADMIN", "NET_RAW", "SYS_ADMIN", "SYS_RESOURCE")
+			if _, err := os.Stat("/dev/net/tun"); err == nil {
+				hc.Devices = append(hc.Devices, container.DeviceMapping{
+					PathOnHost:        "/dev/net/tun",
+					PathInContainer:   "/dev/net/tun",
+					CgroupPermissions: "rwm",
+				})
+			}
 		},
 	}
 
@@ -118,6 +153,9 @@ func ClientImage(ctx context.Context) (string, error) {
 // access the request helpers here do not model, such as plain HTTP to a routed
 // address.
 func (cl *Client) Exec(ctx context.Context, cmd ...string) (int, string, error) {
+	if os.Getenv("NB_E2E_EXEC_CLI") != "" {
+		return execCLI(ctx, cl.container.GetContainerID(), cmd)
+	}
 	code, reader, err := cl.container.Exec(ctx, cmd, tcexec.Multiplexed())
 	if err != nil {
 		return 0, "", fmt.Errorf("exec %v: %w", cmd, err)
@@ -125,6 +163,26 @@ func (cl *Client) Exec(ctx context.Context, cmd ...string) (int, string, error) 
 	out, err := io.ReadAll(reader)
 	if err != nil {
 		return code, string(out), fmt.Errorf("read output of %v: %w", cmd, err)
+	}
+	return code, string(out), nil
+}
+
+// execCLI runs the command through the docker CLI instead of the engine API.
+// Rootless podman creates API-exec sessions its runtime cannot always attach
+// (crun cannot write oom_score_adj), while the CLI path works; NB_E2E_EXEC_CLI
+// selects it on such hosts.
+func execCLI(ctx context.Context, containerID string, cmd []string) (int, string, error) {
+	args := append([]string{"exec", containerID}, cmd...)
+	c := exec.CommandContext(ctx, "docker", args...)
+	out, err := c.CombinedOutput()
+	code := 0
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			code = exitErr.ExitCode()
+		} else {
+			return 0, string(out), fmt.Errorf("exec %v: %w", cmd, err)
+		}
 	}
 	return code, string(out), nil
 }
@@ -147,32 +205,30 @@ func (cl *Client) Restart(ctx context.Context) error {
 // picked up and re-synced to management. Used to toggle peer options that ride
 // on the login/sync request without recreating the container.
 func (cl *Client) Up(ctx context.Context, extraArgs ...string) error {
-	if _, _, err := cl.container.Exec(ctx, []string{"netbird", "down"}, tcexec.Multiplexed()); err != nil {
+	if _, _, err := cl.Exec(ctx, "netbirdy", "down"); err != nil {
 		return fmt.Errorf("netbirdy down: %w", err)
 	}
 	time.Sleep(2 * time.Second)
-	code, reader, err := cl.container.Exec(ctx, append([]string{"netbird", "up"}, extraArgs...), tcexec.Multiplexed())
+	code, out, err := cl.Exec(ctx, append([]string{"netbirdy", "up"}, extraArgs...)...)
 	if err != nil {
 		return fmt.Errorf("netbirdy up: %w", err)
 	}
 	if code != 0 {
-		out, _ := io.ReadAll(reader)
-		return fmt.Errorf("netbirdy up %v exited %d: %s", extraArgs, code, string(out))
+		return fmt.Errorf("netbirdy up %v exited %d: %s", extraArgs, code, out)
 	}
 	return nil
 }
 
 // Status returns `netbirdy status` output from inside the client.
 func (cl *Client) Status(ctx context.Context) (string, error) {
-	code, reader, err := cl.container.Exec(ctx, []string{"netbird", "status"}, tcexec.Multiplexed())
+	code, out, err := cl.Exec(ctx, "netbirdy", "status")
 	if err != nil {
 		return "", err
 	}
-	out, _ := io.ReadAll(reader)
 	if code != 0 {
-		return string(out), fmt.Errorf("netbirdy status exited %d", code)
+		return out, fmt.Errorf("netbirdy status exited %d", code)
 	}
-	return string(out), nil
+	return out, nil
 }
 
 // WaitConnected polls until the client reports Management: Connected.
