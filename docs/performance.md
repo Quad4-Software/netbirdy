@@ -126,3 +126,19 @@ Re-run with:
 ```sh
 NB_SOAK=1 go test -run TestSoak ./shared/relay/client/ -v
 ```
+
+## TLS handshake cost by profile
+
+`BenchmarkHandshake` in `util/tlspolicy` measures one loopback TLS 1.3
+handshake per profile. On the shared test machine: modern costs about
+0.74 ms per handshake (roughly 1350 handshakes per second per core),
+strict about 1.95 ms (roughly 510), because the strict profile pins the
+CNSA 2.0 hybrid key exchange while modern can negotiate a lighter group.
+The handshake happens once per connection, so even strict stays invisible
+next to the traffic the connection then carries.
+
+Re-run with:
+
+```sh
+go test ./util/tlspolicy/ -run xxx -bench BenchmarkHandshake -benchtime 300x
+```
