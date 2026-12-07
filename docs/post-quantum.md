@@ -88,10 +88,9 @@ Rosenpass is deprecated in favor of the built-in mechanism. It remains in the
 tree and keeps working for anyone who enabled it, and nothing about its
 behavior changes. When both are available for a peer, Rosenpass owns the
 preshared key exactly as it does today and the built-in exchange does not run
-for that peer, never both. The deprecation plan: the built-in mechanism is
-the preferred path once it is enabled by default; Rosenpass removal is not
-scheduled before a later release once fleet telemetry shows built-in
-coverage.
+for that peer, never both. The built-in mechanism is enabled by default and
+is the preferred path. Rosenpass removal is not scheduled before a later
+release, once fleet coverage data shows the built-in exchange everywhere.
 
 ## Implementation status
 
