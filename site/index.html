@@ -137,6 +137,8 @@
         <li><h3>Access rules</h3><p>Groups, policies and posture checks decide which peers reach what. Setup keys enroll servers and devices without user accounts.</p></li>
         <li><h3>Dashboard</h3><p>Web UI for peers, groups, policies and DNS. Dark and light themes, a command palette and built-in help that works offline.</p></li>
         <li><h3>SSH and DNS</h3><p>Built-in SSH between peers, mesh hostnames and per-domain nameserver groups.</p></li>
+        <li><h3>Post-quantum encryption</h3><p>TLS 1.3 with a hybrid key exchange on the control plane, and a hybrid tunnel: WireGuard X25519 plus an ML-KEM-1024 preshared key when both peers support it. On by default, per-peer opt-out.</p></li>
+        <li><h3>Client certificates</h3><p>Relay and signal can verify every peer with a certificate built from its sign-in token, no certificate authority needed. Verification is optional until you choose to enforce it.</p></li>
         <li><h3>Routing</h3><p>Subnet routes through routing peers and exit nodes for full-tunnel traffic.</p></li>
         <li><h3>Reverse proxy</h3><p>An identity-aware proxy in front of your services that slows or blocks scanners and AI crawlers. Supports HTTP/3.</p></li>
         <li><h3>Anomaly detection</h3><p>Flags new peer locations, failed login bursts and setup key misuse. Can require approval.</p></li>
@@ -170,6 +172,8 @@
             <tr><th scope="row">Clients reconnect while the server is down</th><td class="us yes" data-label="NetBirdy">Yes, with limits</td><td class="no" data-label="NetBird">No</td></tr>
             <tr><th scope="row">Client updates cached on your server</th><td class="us yes" data-label="NetBirdy">Yes, signed</td><td class="no" data-label="NetBird">No</td></tr>
             <tr><th scope="row">Server updates itself with backup and rollback</th><td class="us yes" data-label="NetBirdy">Optional helper</td><td class="no" data-label="NetBird">Manual</td></tr>
+            <tr><th scope="row">Hybrid post-quantum tunnel key</th><td class="us yes" data-label="NetBirdy">Built in, on by default</td><td class="no" data-label="NetBird">Rosenpass add-on</td></tr>
+            <tr><th scope="row">Peer certificates on relay and signal</th><td class="us yes" data-label="NetBirdy">Yes, optional or enforced</td><td class="no" data-label="NetBird">Not included</td></tr>
             <tr><th scope="row">Hosted cloud service</th><td class="us no" data-label="NetBirdy">No</td><td class="yes" data-label="NetBird">Yes</td></tr>
             <tr><th scope="row">Desktop and phone apps</th><td class="us no" data-label="NetBirdy">Desktop app; NetBird phone apps</td><td class="yes" data-label="NetBird">Yes</td></tr>
             <tr><th scope="row">Commercial support</th><td class="us no" data-label="NetBirdy">Community only</td><td class="yes" data-label="NetBird">Yes</td></tr>
