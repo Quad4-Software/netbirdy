@@ -375,6 +375,7 @@ func (a *Auth) setSystemInfoFlags(info *system.Info) {
 		a.config.DisableSSHAuth,
 		a.config.RemoteJobsAllowed,
 	)
+	info.PQPSKMode = a.config.PQPSKMode
 }
 
 // reconnect closes the current connection and creates a new one

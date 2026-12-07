@@ -1010,6 +1010,10 @@ components:
           description: Indicates whether Rosenpass is enabled on this peer
           type: boolean
           example: true
+        pq_psk_mode:
+          description: Post-quantum preshared-key mode the peer reported (off, auto or require); absent for clients older than the field
+          type: string
+          example: auto
         rosenpass_permissive:
           description: Indicates whether Rosenpass is in permissive mode or not
           type: boolean

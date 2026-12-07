@@ -4639,6 +4639,9 @@ type PeerLocalFlags struct {
 	// LazyConnectionEnabled Indicates whether lazy connection is enabled on this peer
 	LazyConnectionEnabled *bool `json:"lazy_connection_enabled,omitempty"`
 
+	// PqPskMode Post-quantum preshared-key mode the peer reported (off, auto or require); absent for clients older than the field
+	PqPskMode *string `json:"pq_psk_mode,omitempty"`
+
 	// RemoteJobsAllowed Indicates whether the peer has opted into management-requested remote jobs (e.g. debug bundles)
 	RemoteJobsAllowed *bool `json:"remote_jobs_allowed,omitempty"`
 

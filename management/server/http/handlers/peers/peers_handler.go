@@ -756,6 +756,7 @@ func toSinglePeerResponse(peer *nbpeer.Peer, groupsInfo []api.GroupMinimum, dnsD
 			DisableServerRoutes:   &peer.Meta.Flags.DisableServerRoutes,
 			LazyConnectionEnabled: &peer.Meta.Flags.LazyConnectionEnabled,
 			RosenpassEnabled:      &peer.Meta.Flags.RosenpassEnabled,
+			PqPskMode:             pqPSKModeResponse(peer.Meta.Flags.PQPSKMode),
 			RosenpassPermissive:   &peer.Meta.Flags.RosenpassPermissive,
 			ServerSshAllowed:      &peer.Meta.Flags.ServerSSHAllowed,
 			RemoteJobsAllowed:     &peer.Meta.Flags.RemoteJobsAllowed,
@@ -768,6 +769,16 @@ func toSinglePeerResponse(peer *nbpeer.Peer, groupsInfo []api.GroupMinimum, dnsD
 	}
 
 	return apiPeer
+}
+
+// pqPSKModeResponse converts the peer-reported post-quantum mode for the API:
+// absent when the peer never reported one, so old clients stay distinguishable
+// from an explicit off.
+func pqPSKModeResponse(mode string) *string {
+	if mode == "" {
+		return nil
+	}
+	return &mode
 }
 
 func toPeerListItemResponse(peer *nbpeer.Peer, groupsInfo []api.GroupMinimum, dnsDomain string, accessiblePeersCount int) *api.PeerBatch {
@@ -810,6 +821,7 @@ func toPeerListItemResponse(peer *nbpeer.Peer, groupsInfo []api.GroupMinimum, dn
 			DisableServerRoutes:   &peer.Meta.Flags.DisableServerRoutes,
 			LazyConnectionEnabled: &peer.Meta.Flags.LazyConnectionEnabled,
 			RosenpassEnabled:      &peer.Meta.Flags.RosenpassEnabled,
+			PqPskMode:             pqPSKModeResponse(peer.Meta.Flags.PQPSKMode),
 			RosenpassPermissive:   &peer.Meta.Flags.RosenpassPermissive,
 			ServerSshAllowed:      &peer.Meta.Flags.ServerSSHAllowed,
 			RemoteJobsAllowed:     &peer.Meta.Flags.RemoteJobsAllowed,

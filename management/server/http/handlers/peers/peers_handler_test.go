@@ -706,3 +706,15 @@ func TestToAccessiblePeersHidesEmbeddedProxyPeers(t *testing.T) {
 	}
 	assert.Equal(t, []string{"peer1"}, ids, "embedded proxy peers must not be listed, online or offline")
 }
+
+func TestPQPSKModeResponse(t *testing.T) {
+	if got := pqPSKModeResponse(""); got != nil {
+		t.Errorf("empty mode must stay absent, got %q", *got)
+	}
+	if got := pqPSKModeResponse("off"); got == nil || *got != "off" {
+		t.Errorf("explicit off must be reported, got %v", got)
+	}
+	if got := pqPSKModeResponse("auto"); got == nil || *got != "auto" {
+		t.Errorf("auto must be reported, got %v", got)
+	}
+}

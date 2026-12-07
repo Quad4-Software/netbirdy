@@ -158,6 +158,9 @@ type File struct {
 type Flags struct {
 	RosenpassEnabled    bool
 	RosenpassPermissive bool
+	// PQPSKMode is the post-quantum preshared-key mode the client reported
+	// (off, auto or require), empty for clients older than the field.
+	PQPSKMode string
 	ServerSSHAllowed    bool
 	RemoteJobsAllowed   bool
 	ServerVNCAllowed    bool

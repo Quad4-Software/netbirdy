@@ -1083,6 +1083,7 @@ func infoToMetaData(info *system.Info) *proto.PeerSystemMeta {
 
 		Flags: &proto.Flags{
 			RosenpassEnabled:    info.RosenpassEnabled,
+			PqPskMode:           info.PQPSKMode,
 			RosenpassPermissive: info.RosenpassPermissive,
 			ServerSSHAllowed:    info.ServerSSHAllowed,
 			RemoteJobsAllowed:   info.RemoteJobsAllowed,

@@ -66,6 +66,7 @@ type Info struct {
 	CertificateProofs  []certposture.Proof
 
 	RosenpassEnabled    bool
+	PQPSKMode           string
 	RosenpassPermissive bool
 	ServerSSHAllowed    bool
 	RemoteJobsAllowed   bool

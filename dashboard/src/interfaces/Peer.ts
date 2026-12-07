@@ -64,6 +64,7 @@ export interface PeerLocalFlags {
   disable_server_routes: boolean;
   lazy_connection_enabled: boolean;
   rosenpass_enabled: boolean;
+  pq_psk_mode?: string;
   rosenpass_permissive: boolean;
   server_ssh_allowed: boolean;
 }

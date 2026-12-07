@@ -243,6 +243,11 @@ message Flags {
   bool remoteJobsAllowed = 17;
 
   bool serverVNCAllowed = 18;
+
+  // pqPskMode is the post-quantum preshared-key mode the client is configured
+  // with (off, auto or require). Reported so operators can watch fleet coverage
+  // before enforcing require. Empty for clients older than the field.
+  string pqPskMode = 19;
 }
 
 // PeerCapability represents a feature the client binary supports.

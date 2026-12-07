@@ -1422,6 +1422,7 @@ func (e *Engine) applyInfoFlags(info *system.Info) {
 		e.config.DisableSSHAuth,
 		&e.config.RemoteJobsAllowed,
 	)
+	info.PQPSKMode = e.config.PQPSKMode
 }
 
 func (e *Engine) currentSystemInfo(ctx context.Context) *system.Info {

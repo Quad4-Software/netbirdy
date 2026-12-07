@@ -45,3 +45,17 @@ func TestCleanClientString(t *testing.T) {
 		assert.Equal(t, want, cleanClientString(in), "input %q", in)
 	}
 }
+
+func TestExtractPeerMeta_PQPSKMode(t *testing.T) {
+	reported := extractPeerMeta(context.Background(), &proto.PeerSystemMeta{
+		Flags: &proto.Flags{PqPskMode: "auto"},
+	})
+	assert.Equal(t, "auto", reported.Flags.PQPSKMode)
+
+	// an old client sends no flags message at all, or flags without the field;
+	// both must stay distinguishable from an explicit off
+	legacy := extractPeerMeta(context.Background(), &proto.PeerSystemMeta{})
+	assert.Equal(t, "", legacy.Flags.PQPSKMode)
+	unset := extractPeerMeta(context.Background(), &proto.PeerSystemMeta{Flags: &proto.Flags{}})
+	assert.Equal(t, "", unset.Flags.PQPSKMode)
+}
