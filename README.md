@@ -37,6 +37,11 @@ building and maintaining it.
 - Releases are signed. The server can cache signed client updates for clients
   without direct access to GitHub. See [docs/updating.md](docs/updating.md)
   and [docs/update-mirror.md](docs/update-mirror.md).
+- Tunnels are hybrid post-quantum when both peers run NetBirdy: WireGuard
+  X25519 plus an ML-KEM-1024 preshared key, on by default. Relay and signal
+  can verify peer certificates built from sign-in tokens. See
+  [docs/post-quantum.md](docs/post-quantum.md) and
+  [docs/access-control.md](docs/access-control.md).
 - Linux, macOS, Windows, and FreeBSD client builds are published.
 - Server processes can sandbox file system access with Landlock on Linux.
 - A Podman stack is included for local use and testing.
