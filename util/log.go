@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/DeRuina/timberjack"
 	log "github.com/sirupsen/logrus"
@@ -28,6 +29,11 @@ var (
 		LogConsole,
 	}
 )
+
+// grpcLoggerMu serializes replacement of the grpc library logger: grpc keeps it
+// in a plain global, so concurrent InitLogger calls (parallel tests) would
+// otherwise race on the write.
+var grpcLoggerMu sync.Mutex
 
 // InitLog parses and sets log-level input
 func InitLog(logLevel string, logs ...string) error {
@@ -165,6 +171,8 @@ func newRotatedOutput(logPath string) io.Writer {
 }
 
 func setGRPCLibLogger(logger *log.Logger) {
+	grpcLoggerMu.Lock()
+	defer grpcLoggerMu.Unlock()
 	logOut := logger.Writer()
 	if os.Getenv("GRPC_GO_LOG_SEVERITY_LEVEL") != "info" {
 		grpclog.SetLoggerV2(grpclog.NewLoggerV2(io.Discard, logOut, logOut))
