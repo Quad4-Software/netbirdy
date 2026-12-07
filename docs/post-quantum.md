@@ -57,12 +57,16 @@ another connection attempt never passes the confirmation check.
 
 ## Modes
 
-`--pq-psk auto|off|require`, default off.
+`--pq-psk auto|off|require`, default auto.
 
-The mechanism is opt-in for now: mixed-version runtime testing against
-clients that predate it is still incomplete, and a one-sided preshared key
-silently breaks a tunnel, so the exchange stays inert until it is enabled
-explicitly. The default flips to auto once that testing completes.
+The mixed-version runtime matrix (`e2e/pqmatrix`) proves every pairing with
+real binaries in containers: auto against auto completes the exchange and
+carries traffic with ML-KEM-1024 protection, auto against off and against
+clients that predate the exchange falls back to classical without stranding,
+require refuses non-supporting peers cleanly instead of hanging, and old
+clients interoperate with the new servers unchanged. Killing one peer of an
+established pair mid-session and rebooting it restores the tunnel within
+seconds, with both sides re-running the exchange and passing traffic again.
 
 - auto uses the exchange when both sides support it. A peer that never
   advertises support connects classically, with one warning logged per peer.
@@ -105,5 +109,66 @@ running both key-establishment systems on one connection invited exactly the
 inconsistency the design forbids. Rosenpass behavior is unchanged in every
 configuration.
 
-Still open: the per-peer method in `netbirdy status`, the desktop UI
-toggle, the MDM document templates, and the end-to-end tunnel test.
+The per-peer protection method shows in `netbirdy status` (detailed and
+json/yaml), the desktop settings expose the mode selector, the MDM document
+templates carry `pqPskMode` on every platform, and peers report their
+configured mode to management, where the peers API exposes it as
+`pq_psk_mode`. The mixed-version runtime matrix lives in `e2e/pqmatrix` and
+its results are recorded below.
+
+## Fleet visibility and rollout
+
+Every client reports its configured mode in the login and sync system meta,
+and the peers API exposes it as `pq_psk_mode` on each peer's local flags,
+absent for clients older than the field. Counting coverage is a query over
+the peer list, for example:
+
+```
+curl -H "Authorization: Token <pat>" https://<management>/api/peers \
+  | jq '[.[] .local_flags.pq_psk_mode // "unreported"] | group_by(.) | map({mode: .[0], count: length})'
+```
+
+`unreported` means a client older than the field: treat it as a client
+without the exchange. Coverage is complete when no peer reports
+`unreported` or `off`.
+
+### Rollout stages
+
+1. Upgrade the servers first. The combined server provisions the peer-auth
+   signing key and defaults relay and signal to `peer-auth-optional`, which
+   accepts every existing client unchanged while counting handshakes by
+   certificate result (`certificate_valid`, `certificate_invalid`,
+   `no_certificate` on the relay and signal metrics endpoints). Watch the
+   counters: they tell you how many clients present peer-auth material
+   before you enforce anything.
+2. Upgrade the clients. Nothing changes behaviorally until the mode is
+   raised, because the default remains inert per-version as documented
+   above.
+3. Verify coverage through `netbirdy status` on a pilot peer (the per-peer
+   `Post-quantum protection` method) and the `pq_psk_mode` fleet query.
+4. Enforce `require` on a pilot group through MDM (`pqPskMode`) or the
+   `--pq-psk` flag, watch for refusal log lines, and roll out wider once the
+   pilot is clean.
+5. Only then enforce the server side: relay and signal with
+   `--client-cert-mode peer-auth --peer-auth-required`, and management with
+   `--peer-cert-mode required` where management terminates TLS itself.
+   Behind a TLS-terminating reverse proxy the certificate never reaches
+   management, so required there refuses every peer; keep optional in that
+   topology.
+
+Rollback at every stage is the inverse step: lower the client mode (a
+privileged change on the daemon IPC), or relax the server mode back to
+optional. No stage is one-way.
+
+### Migrating off Rosenpass
+
+A peer with Rosenpass enabled keeps using it: Rosenpass owns the preshared
+key for every one of its peers and the built-in exchange does not run, so a
+mixed Rosenpass and built-in fleet never double-keys a connection. To
+migrate, disable Rosenpass and set `--pq-psk auto` (or the `pqPskMode` MDM
+key) in the same configuration push. Tunnels re-establish with the built-in
+protection where both sides support it. Peers still on Rosenpass and peers
+already migrated interoperate classically until the last Rosenpass peer is
+migrated, exactly as a Rosenpass peer and a non-Rosenpass peer always have.
+The startup warning Rosenpass prints is informational and safe to ignore
+during the migration window.
