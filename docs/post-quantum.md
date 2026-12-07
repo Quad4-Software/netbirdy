@@ -64,7 +64,9 @@ real binaries in containers: auto against auto completes the exchange and
 carries traffic with ML-KEM-1024 protection, auto against off and against
 clients that predate the exchange falls back to classical without stranding,
 require refuses non-supporting peers cleanly instead of hanging, and old
-clients interoperate with the new servers unchanged. Killing one peer of an
+clients interoperate with the new servers unchanged, and new clients against
+the pre-upgrade servers complete the exchange and carry traffic just the
+same, so neither upgrade order strands anyone. Killing one peer of an
 established pair mid-session and rebooting it restores the tunnel within
 seconds, with both sides re-running the exchange and passing traffic again.
 
