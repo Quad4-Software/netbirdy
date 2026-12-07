@@ -30,10 +30,55 @@ var (
 	}
 )
 
-// grpcLoggerMu serializes replacement of the grpc library logger: grpc keeps it
-// in a plain global, so concurrent InitLogger calls (parallel tests) would
-// otherwise race on the write.
-var grpcLoggerMu sync.Mutex
+// grpcLogOutput indirections the grpc library logger's writer: grpc keeps its
+// logger in a plain global that its own goroutines read unsynchronized, so
+// replacing the logger after grpc is in use races with those reads. The logger
+// is installed exactly once, writing to this indirection, and later re-targets
+// only swap the inner writer under the mutex both sides hold.
+var grpcLogOutput = &indirectedWriter{}
+
+type indirectedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (i *indirectedWriter) Write(p []byte) (int, error) {
+	i.mu.Lock()
+	w := i.w
+	i.mu.Unlock()
+	if w == nil {
+		return len(p), nil
+	}
+	return w.Write(p)
+}
+
+func (i *indirectedWriter) set(w io.Writer) {
+	i.mu.Lock()
+	i.w = w
+	i.mu.Unlock()
+}
+
+// installGRPCLogger runs at package init, before any grpc goroutine exists:
+// grpc reads its logger global unsynchronized, so the install is only race
+// free before grpc is in use, and later re-targets go through the indirection.
+func init() {
+	installGRPCLogger()
+}
+
+func installGRPCLogger() {
+	if os.Getenv("GRPC_GO_LOG_SEVERITY_LEVEL") != "info" {
+		grpclog.SetLoggerV2(grpclog.NewLoggerV2(io.Discard, grpcLogOutput, grpcLogOutput))
+		return
+	}
+
+	var v int
+	vLevel := os.Getenv("GRPC_GO_LOG_VERBOSITY_LEVEL")
+	if vl, err := strconv.Atoi(vLevel); err == nil {
+		v = vl
+	}
+
+	grpclog.SetLoggerV2(grpclog.NewLoggerV2WithVerbosity(grpcLogOutput, grpcLogOutput, grpcLogOutput, v))
+}
 
 // InitLog parses and sets log-level input
 func InitLog(logLevel string, logs ...string) error {
@@ -171,21 +216,7 @@ func newRotatedOutput(logPath string) io.Writer {
 }
 
 func setGRPCLibLogger(logger *log.Logger) {
-	grpcLoggerMu.Lock()
-	defer grpcLoggerMu.Unlock()
-	logOut := logger.Writer()
-	if os.Getenv("GRPC_GO_LOG_SEVERITY_LEVEL") != "info" {
-		grpclog.SetLoggerV2(grpclog.NewLoggerV2(io.Discard, logOut, logOut))
-		return
-	}
-
-	var v int
-	vLevel := os.Getenv("GRPC_GO_LOG_VERBOSITY_LEVEL")
-	if vl, err := strconv.Atoi(vLevel); err == nil {
-		v = vl
-	}
-
-	grpclog.SetLoggerV2(grpclog.NewLoggerV2WithVerbosity(logOut, logOut, logOut, v))
+	grpcLogOutput.set(logger.Writer())
 }
 
 func getLogMaxSize() int {
