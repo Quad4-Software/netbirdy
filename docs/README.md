@@ -15,12 +15,16 @@ User and operator guides:
 - [custom-domain-validation.md](custom-domain-validation.md): custom domain validation and cleanup
 - [error-tracking.md](error-tracking.md): optional panic and error reporting
 - [landlock.md](landlock.md): Linux file system sandbox for server processes
+- [cryptography.md](cryptography.md): cryptography inventory and post-quantum status
+- [access-control.md](access-control.md): client certificate authentication for relay and signal
+- [post-quantum.md](post-quantum.md): post-quantum tunnel protection, modes, and rollout runbook
 
 Development and maintenance:
 
 - [maintaining.md](maintaining.md): upstream syncs and releases
 - [frontend-supply-chain.md](frontend-supply-chain.md): frontend dependency controls
 - [testing-privileged.md](testing-privileged.md): privileged network tests
+- [performance.md](performance.md): benchmark numbers and how to reproduce them
 - [podman/README.md](../podman/README.md): local Podman stack
 - [proxy/docs/](../proxy/docs/): reverse proxy reference
 - [integrations/wazuh/README.md](../integrations/wazuh/README.md): Wazuh pack installation
