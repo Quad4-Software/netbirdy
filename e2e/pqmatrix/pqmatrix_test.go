@@ -343,21 +343,12 @@ func TestPQRestartRecovery(t *testing.T) {
 		t.Fatalf("initial connection: %v", err)
 	}
 
-	// kill the client process inside B's container without tearing the
-	// container down: the entrypoint restarts nothing, so bring the daemon
-	// back with the same configuration afterwards
-	if _, _, err := clB.Exec(ctx, "sh", "-c", "pkill -9 netbirdy || true"); err != nil {
-		t.Fatalf("kill B: %v", err)
+	// power loss on B: SIGKILL to the daemon also stops the container
+	// because the entrypoint exits with its child, then the container is
+	// started again like a machine rebooting into its service
+	if err := clB.HardRestart(ctx); err != nil {
+		t.Fatalf("hard restart B: %v", err)
 	}
-	time.Sleep(2 * time.Second)
-	if _, _, err := clB.Exec(ctx, "sh", "-c", "setsid netbirdy service run >/dev/null 2>&1 < /dev/null &"); err != nil {
-		t.Fatalf("restart B service: %v", err)
-	}
-	time.Sleep(3 * time.Second)
-	if _, _, err := clB.Exec(ctx, "netbirdy", "up"); err != nil {
-		t.Logf("B up after restart: %v (daemon may auto-connect)", err)
-	}
-
 	if err := clB.WaitConnected(ctx, 90*time.Second); err != nil {
 		t.Fatalf("B did not reconnect to management: %v", err)
 	}

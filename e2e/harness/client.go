@@ -200,6 +200,23 @@ func (cl *Client) Restart(ctx context.Context) error {
 	return cl.Up(ctx)
 }
 
+// HardRestart simulates a power loss and reboot: the daemon process group is
+// killed with SIGKILL, which also stops the container because the entrypoint
+// exits together with its child, and the container is then started again with
+// its original environment and configuration.
+func (cl *Client) HardRestart(ctx context.Context) error {
+	_, _, _ = cl.Exec(ctx, "sh", "-c", "pkill -9 netbirdy || true")
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		state, err := cl.container.State(ctx)
+		if err != nil || state == nil || !state.Running {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return cl.container.Start(ctx)
+}
+
 // Up re-runs `netbirdy up` inside the client with the given extra flags (e.g.
 // "--allow-remote-jobs"), bouncing the connection first so the new config is
 // picked up and re-synced to management. Used to toggle peer options that ride

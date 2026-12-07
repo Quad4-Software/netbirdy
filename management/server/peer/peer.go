@@ -617,5 +617,6 @@ func (f Flags) isEqual(other Flags) bool {
 		f.BlockLANAccess == other.BlockLANAccess &&
 		f.BlockInbound == other.BlockInbound &&
 		f.LazyConnectionEnabled == other.LazyConnectionEnabled &&
-		f.DisableIPv6 == other.DisableIPv6
+		f.DisableIPv6 == other.DisableIPv6 &&
+		f.PQPSKMode == other.PQPSKMode
 }

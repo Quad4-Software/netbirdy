@@ -50,11 +50,17 @@ func TestFlags_isEqualChecksEveryField(t *testing.T) {
 	typ := reflect.TypeOf(Flags{})
 	for i := 0; i < typ.NumField(); i++ {
 		f := typ.Field(i)
-		require.Equal(t, reflect.Bool, f.Type.Kind(),
-			"Flags.%s is not a bool; extend this test to set it non-zero", f.Name)
 
 		var a, b Flags
-		reflect.ValueOf(&b).Elem().Field(i).SetBool(true)
+		field := reflect.ValueOf(&b).Elem().Field(i)
+		switch f.Type.Kind() {
+		case reflect.Bool:
+			field.SetBool(true)
+		case reflect.String:
+			field.SetString("x")
+		default:
+			t.Fatalf("Flags.%s is a %s; extend this test to set it non-zero", f.Name, f.Type.Kind())
+		}
 		require.False(t, a.isEqual(b), "Flags.isEqual ignores field %s", f.Name)
 	}
 }
