@@ -1,6 +1,6 @@
 module github.com/netbirdio/netbird
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cunicu.li/go-rosenpass v0.5.42
