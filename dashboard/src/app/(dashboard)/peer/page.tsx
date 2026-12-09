@@ -57,6 +57,7 @@ import ReverseProxiesProvider, {
   useReverseProxies,
 } from "@/contexts/ReverseProxiesProvider";
 import RoutesProvider from "@/contexts/RoutesProvider";
+import { useLoggedInUser } from "@/contexts/UsersProvider";
 import { useHasChanges } from "@/hooks/useHasChanges";
 import type { Group } from "@/interfaces/Group";
 import { type Peer, peerMacAddresses } from "@/interfaces/Peer";
@@ -68,7 +69,9 @@ import { PeerEditIPModal } from "@/modules/peer/PeerEditIPModal";
 import { PeerExpirationSettings } from "@/modules/peer/PeerExpirationSettings";
 import { PeerNetworkRoutesSection } from "@/modules/peer/PeerNetworkRoutesSection";
 import { PeerRemoteJobsSection } from "@/modules/peer/PeerRemoteJobsSection";
+import { PeerSecurityOverview } from "@/modules/peer/PeerSecurityOverview";
 import { PeerSSHToggle } from "@/modules/peer/PeerSSHToggle";
+import { PQProtectionBadge } from "@/modules/peer/PQProtectionBadge";
 import { EditPeerNameModal } from "@/modules/peers/EditPeerNameModal";
 import { RDPButton } from "@/modules/remote-access/rdp/RDPButton";
 import { SSHButton } from "@/modules/remote-access/ssh/SSHButton";
@@ -232,6 +235,7 @@ const PeerHeader = () => {
   const router = useRouter();
   const { peer, user } = usePeer();
   const { permission } = usePermissions();
+  const { isOwnerOrAdmin } = useLoggedInUser();
   const { name, setName, hasChanges, updatePeer, tab } = usePeerSettings();
   const [showEditNameModal, setShowEditNameModal] = useState(false);
   const isOverviewTab = tab === "overview";
@@ -240,8 +244,8 @@ const PeerHeader = () => {
     <>
       <div className={"flex justify-between max-w-6xl items-start"}>
         <div>
-          <div className={"flex items-center gap-3"}>
-            <h1 className={"flex items-center gap-3"}>
+          <div className={"flex items-center gap-3 flex-wrap"}>
+            <h1 className={"flex items-center gap-3 flex-wrap"}>
               <CircleIcon
                 active={peer.connected}
                 size={12}
@@ -278,6 +282,9 @@ const PeerHeader = () => {
               )}
             </h1>
             <LoginExpiredBadge loginExpired={peer.login_expired} />
+            {isOwnerOrAdmin && (
+              <PQProtectionBadge peer={peer} showClassical />
+            )}
           </div>
           {(user?.id || user?.email) && (
             <div className={"flex items-center gap-8"}>
@@ -429,6 +436,7 @@ const PeerOverviewTabs = () => {
 const PeerOverviewTabContent = () => {
   const { peer } = usePeer();
   const { permission } = usePermissions();
+  const { isOwnerOrAdmin } = useLoggedInUser();
   const { selectedGroups, setSelectedGroups } = usePeerSettings();
 
   return (
@@ -441,6 +449,7 @@ const PeerOverviewTabContent = () => {
         <PeerInformationCard peer={peer} />
 
         <div className={"flex flex-col gap-8 lg:w-1/2 transition-all"}>
+          {isOwnerOrAdmin && <PeerSecurityOverview peer={peer} />}
           <PeerExpirationSettings />
           {permission.groups.read && (
             <div>

@@ -61,6 +61,7 @@ type PeerSeed = {
   extraLabels?: string[];
   created: string;
   macs?: string[];
+  pqPskMode?: string;
 };
 
 const seeds: PeerSeed[] = [
@@ -84,6 +85,7 @@ const seeds: PeerSeed[] = [
     expiration: true,
     created: "2025-02-03T08:12:00Z",
     macs: ["a4:83:e7:12:9c:01"],
+    pqPskMode: "require",
   },
   {
     id: PEER.windows,
@@ -104,6 +106,7 @@ const seeds: PeerSeed[] = [
     expiration: true,
     created: "2025-03-11T14:00:00Z",
     macs: ["00:1a:2b:3c:4d:5e"],
+    pqPskMode: "auto",
   },
   {
     id: PEER.linuxLaptop,
@@ -367,6 +370,7 @@ export const peers = seeds.map((s) => ({
     lazy_connection_enabled: s.id === PEER.linuxLaptop,
     rosenpass_enabled: s.id === PEER.webServer,
     rosenpass_permissive: false,
+    pq_psk_mode: s.pqPskMode,
     server_ssh_allowed: !!s.ssh,
   },
 }));

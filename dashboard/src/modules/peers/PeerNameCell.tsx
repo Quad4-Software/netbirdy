@@ -9,6 +9,7 @@ import { ExitNodePeerIndicator } from "@/modules/exit-node/ExitNodePeerIndicator
 import { EphemeralPeerIndicator } from "@/modules/peer/EphemeralPeerIndicator";
 import { ExpirationDisabledIndicator } from "@/modules/peer/ExpirationDisabledIndicator";
 import { usePeerIssueIcon } from "@/modules/peer/PeerIssueIcon";
+import { PQProtectionBadge } from "@/modules/peer/PQProtectionBadge";
 
 type Props = {
   peer: Peer;
@@ -53,6 +54,11 @@ export default function PeerNameCell({ peer, linkToPeer = true }: Props) {
                 <ExitNodePeerIndicator peer={peer} />
                 <EphemeralPeerIndicator peer={peer} />
                 <ExpirationDisabledIndicator peer={peer} />
+                <PQProtectionBadge
+                  peer={peer}
+                  size={"xs"}
+                  className={"shrink-0"}
+                />
               </>
             )
           }

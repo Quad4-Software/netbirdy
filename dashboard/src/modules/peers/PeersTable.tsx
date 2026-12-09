@@ -53,6 +53,11 @@ import { Group } from "@/interfaces/Group";
 import { OperatingSystem } from "@/interfaces/OperatingSystem";
 import { Peer, peerMacAddresses } from "@/interfaces/Peer";
 import { useIntegrations } from "@/modules/integrations/edr/useIntegrations";
+import {
+  countPeersSummary,
+  peerPQProtectionFilterValue,
+  type PQProtectionFilterValue,
+} from "@/modules/peer/pqProtection";
 import PeerActionCell from "@/modules/peers/PeerActionCell";
 import PeerAddressCell from "@/modules/peers/PeerAddressCell";
 import PeerGroupCell from "@/modules/peers/PeerGroupCell";
@@ -60,6 +65,7 @@ import PeerLastSeenCell from "@/modules/peers/PeerLastSeenCell";
 import { PeerMultiSelect } from "@/modules/peers/PeerMultiSelect";
 import PeerNameCell from "@/modules/peers/PeerNameCell";
 import { PeerOSCell } from "@/modules/peers/PeerOSCell";
+import { PeersSummaryStrip } from "@/modules/peers/PeersSummaryStrip";
 import PeerStatusCell from "@/modules/peers/PeerStatusCell";
 import PeerVersionCell from "@/modules/peers/PeerVersionCell";
 
@@ -121,6 +127,11 @@ const PeersTableColumns: ColumnDef<Peer>[] = [
     accessorKey: "approval_required",
     sortingFn: "basic",
     accessorFn: (peer) => peer.approval_required,
+  },
+  {
+    id: "pq_protection",
+    accessorFn: (peer) => peerPQProtectionFilterValue(peer),
+    filterFn: "arrIncludesSome",
   },
   {
     id: "force_approved",
@@ -358,7 +369,7 @@ export default function PeersTable({
     return Array.from(map.values());
   }, [kindFilteredPeers]);
 
-  const { isUser } = useLoggedInUser();
+  const { isUser, isOwnerOrAdmin } = useLoggedInUser();
 
   const [selectedRows, setSelectedRows] = useState<RowSelectionState>({});
 
@@ -418,6 +429,23 @@ export default function PeersTable({
     ],
     [],
   );
+
+  const pqProtectionOptions = useMemo<
+    CheckboxOption<PQProtectionFilterValue>[]
+  >(
+    () => [
+      { value: "require", label: "PQ Secure" },
+      { value: "auto", label: "PQ" },
+      { value: "rosenpass", label: "Rosenpass" },
+      { value: "classical", label: "Classical" },
+    ],
+    [],
+  );
+
+  const summaryCounts = useMemo(() => {
+    const base = showBrowserPeers ? browserPeers : regularPeers;
+    return countPeersSummary(base ?? []);
+  }, [showBrowserPeers, browserPeers, regularPeers]);
 
   // Filter definitions powering the consolidated `Filters` button +
   // chip row. The Users filter is only meaningful for the User Devices
@@ -481,8 +509,36 @@ export default function PeersTable({
         formatChip: (v) => formatUsersChip(v as string | undefined, tableUsers),
       });
     }
+    if (isOwnerOrAdmin) {
+      defs.push({
+        id: "pq_protection",
+        label: "PQ protection",
+        renderPicker: (p) => (
+          <CheckboxListPicker
+            value={p.value as PQProtectionFilterValue[] | undefined}
+            onChange={p.onChange}
+            close={p.close}
+            options={pqProtectionOptions}
+          />
+        ),
+        formatChip: (v) =>
+          formatCheckboxChip(
+            v as PQProtectionFilterValue[] | undefined,
+            pqProtectionOptions,
+            "modes",
+          ),
+      });
+    }
     return defs;
-  }, [isUser, kind, osOptions, tableGroups, tableUsers]);
+  }, [
+    isUser,
+    isOwnerOrAdmin,
+    kind,
+    osOptions,
+    pqProtectionOptions,
+    tableGroups,
+    tableUsers,
+  ]);
 
   return (
     <>
@@ -508,6 +564,7 @@ export default function PeersTable({
           connected: false,
           approval_required: false,
           force_approved: false,
+          pq_protection: false,
           group_name_strings: false,
           group_names: false,
           ip: false,
@@ -537,11 +594,16 @@ export default function PeersTable({
           </>
         )}
         aboveTable={(table) => (
-          <TableFilterChips table={table} filters={filterDefs} />
+          <>
+            {(peers?.length ?? 0) > 0 && (
+              <PeersSummaryStrip counts={summaryCounts} />
+            )}
+            <TableFilterChips table={table} filters={filterDefs} />
+          </>
         )}
       >
         {(table) => (
-          <>
+          <div className={"flex flex-wrap items-center gap-2"}>
             <TableFiltersButton
               table={table}
               filters={filterDefs}
@@ -741,7 +803,7 @@ export default function PeersTable({
                 mutate("/peers").then();
               }}
             />
-          </>
+          </div>
         )}
       </DataTable>
     </>
