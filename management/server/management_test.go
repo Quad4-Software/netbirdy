@@ -156,8 +156,10 @@ func createRawClient(t *testing.T, addr string) (mgmtProto.ManagementServiceClie
 	conn, err := grpc.DialContext(ctx, addr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithBlock(),
+		// The server rejects client pings more frequent than every 15s.
+		// A 10s interval closes long Postgres tests with ENHANCE_YOUR_CALM.
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{
-			Time:    10 * time.Second,
+			Time:    30 * time.Second,
 			Timeout: 2 * time.Second,
 		}))
 	if err != nil {
