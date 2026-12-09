@@ -127,7 +127,10 @@ func requestIP(r *http.Request) (netip.Addr, bool) {
 		host = r.RemoteAddr
 	}
 	ip, err := netip.ParseAddr(host)
-	return ip, err == nil
+	if err != nil {
+		return netip.Addr{}, false
+	}
+	return ip.Unmap(), true
 }
 
 // tokenID returns a stable non-reversible identifier for a PAT.

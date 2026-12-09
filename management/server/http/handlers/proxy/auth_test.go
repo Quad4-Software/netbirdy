@@ -149,6 +149,20 @@ func TestResolveClientIP(t *testing.T) {
 			remoteAddr: "192.168.1.100",
 			expectedIP: "192.168.1.100",
 		},
+		{
+			name:          "v4-mapped trusted proxy honours XFF",
+			remoteAddr:    "[::ffff:10.0.0.1]:5000",
+			xForwardedFor: "203.0.113.50",
+			trustedProxy:  trusted,
+			expectedIP:    "203.0.113.50",
+		},
+		{
+			name:          "v4-mapped client IP in XFF is normalized",
+			remoteAddr:    "10.0.0.1:5000",
+			xForwardedFor: "::ffff:203.0.113.50",
+			trustedProxy:  trusted,
+			expectedIP:    "203.0.113.50",
+		},
 	}
 
 	for _, tt := range tests {

@@ -185,7 +185,7 @@ func extractUserIDFromToken(ctx context.Context, provider *oidc.Provider, config
 // it walks X-Forwarded-For right-to-left skipping trusted IPs.
 // Otherwise it returns RemoteAddr directly.
 func (h *AuthCallbackHandler) resolveClientIP(r *http.Request) string {
-	remoteIP := extractHost(r.RemoteAddr)
+	remoteIP := normalizeIPLiteral(extractHost(r.RemoteAddr))
 
 	if len(h.trustedProxies) == 0 || !isTrustedProxy(remoteIP, h.trustedProxies) {
 		return remoteIP
@@ -203,13 +203,13 @@ func (h *AuthCallbackHandler) resolveClientIP(r *http.Request) string {
 			continue
 		}
 		if !isTrustedProxy(ip, h.trustedProxies) {
-			return ip
+			return normalizeIPLiteral(ip)
 		}
 	}
 
 	// All IPs in XFF are trusted; return the leftmost as best guess.
 	if first := strings.TrimSpace(parts[0]); first != "" {
-		return first
+		return normalizeIPLiteral(first)
 	}
 	return remoteIP
 }
@@ -227,10 +227,21 @@ func isTrustedProxy(ipStr string, trusted []netip.Prefix) bool {
 	if err != nil {
 		return false
 	}
+	addr = addr.Unmap()
 	for _, prefix := range trusted {
 		if prefix.Contains(addr) {
 			return true
 		}
 	}
 	return false
+}
+
+// normalizeIPLiteral maps an address literal to its canonical form so v4-mapped
+// v6 addresses share rate-limit and trust keys with their plain v4 spelling.
+func normalizeIPLiteral(ipStr string) string {
+	addr, err := netip.ParseAddr(ipStr)
+	if err != nil {
+		return ipStr
+	}
+	return addr.Unmap().String()
 }

@@ -145,7 +145,10 @@ func (s *Server) generateDebugBundle(req *proto.DebugBundleRequest, uiOpener deb
 }
 
 // GetLogLevel gets the current logging level for the server.
-func (s *Server) GetLogLevel(_ context.Context, _ *proto.GetLogLevelRequest) (*proto.GetLogLevelResponse, error) {
+func (s *Server) GetLogLevel(ctx context.Context, _ *proto.GetLogLevelRequest) (*proto.GetLogLevelResponse, error) {
+	if err := requireIdentifiedCaller(ctx, "reading the agent log level"); err != nil {
+		return nil, err
+	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -154,7 +157,10 @@ func (s *Server) GetLogLevel(_ context.Context, _ *proto.GetLogLevelRequest) (*p
 }
 
 // SetLogLevel sets the logging level for the server.
-func (s *Server) SetLogLevel(_ context.Context, req *proto.SetLogLevelRequest) (*proto.SetLogLevelResponse, error) {
+func (s *Server) SetLogLevel(ctx context.Context, req *proto.SetLogLevelRequest) (*proto.SetLogLevelResponse, error) {
+	if err := requireIdentifiedCaller(ctx, "changing the agent log level"); err != nil {
+		return nil, err
+	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -214,7 +220,10 @@ func (s *Server) RegisterUILog(callerCtx context.Context, req *proto.RegisterUIL
 }
 
 // SetSyncResponsePersistence sets the sync response persistence for the server.
-func (s *Server) SetSyncResponsePersistence(_ context.Context, req *proto.SetSyncResponsePersistenceRequest) (*proto.SetSyncResponsePersistenceResponse, error) {
+func (s *Server) SetSyncResponsePersistence(ctx context.Context, req *proto.SetSyncResponsePersistenceRequest) (*proto.SetSyncResponsePersistenceResponse, error) {
+	if err := requireIdentifiedCaller(ctx, "changing sync response persistence"); err != nil {
+		return nil, err
+	}
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 

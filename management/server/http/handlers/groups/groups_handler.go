@@ -42,8 +42,7 @@ func newHandler(accountManager account.Manager) *handler {
 func (h *handler) getAllGroups(w http.ResponseWriter, r *http.Request) {
 	userAuth, err := nbcontext.GetUserAuthFromContext(r.Context())
 	if err != nil {
-		log.WithContext(r.Context()).Error(err)
-		http.Redirect(w, r, "/", http.StatusInternalServerError)
+		util.WriteError(r.Context(), err, w)
 		return
 	}
 	accountID, userID := userAuth.AccountId, userAuth.UserId

@@ -119,7 +119,7 @@ func TestCleanState_NilConnectClient(t *testing.T) {
 
 	// Should not panic — the nil check should prevent calling Status() on nil
 	assert.NotPanics(t, func() {
-		_, _ = s.CleanState(context.Background(), &proto.CleanStateRequest{All: true})
+		_, _ = s.CleanState(userCtx(), &proto.CleanStateRequest{All: true})
 	})
 }
 
@@ -131,7 +131,7 @@ func TestDeleteState_NilConnectClient(t *testing.T) {
 	s.profileManager = nil
 
 	assert.NotPanics(t, func() {
-		_, _ = s.DeleteState(context.Background(), &proto.DeleteStateRequest{All: true})
+		_, _ = s.DeleteState(userCtx(), &proto.DeleteStateRequest{All: true})
 	})
 }
 
