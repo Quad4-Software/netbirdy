@@ -12,7 +12,7 @@
  * item, which toggles purely on the focused-view flag and does not depend on
  * premium permission modules.
  */
-import { type Browser, expect, type Page,test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { loginToApp, navigateTo } from "../helpers/auth";
 
 const SIGNUP_SOURCE_KEY = "netbirdy-signup-source";
@@ -136,9 +136,9 @@ function navItem(page: Page, text: string) {
     .getByText(text, { exact: true });
 }
 
-// navItemContaining matches a sidebar entry by a substring of its label. Some
-// entries (Agent Network, Reverse Proxy) render a "Beta" badge inside the label
-// when the dashboard is not focused, so exact text matching would miss them.
+// navItemContaining matches a sidebar entry by a substring of its label.
+// Agent Network renders a Beta badge inside the label when the dashboard is
+// not focused, so exact text matching would miss it.
 function navItemContaining(page: Page, text: string) {
   return page.getByTestId("left-navigation-item").filter({ hasText: text });
 }

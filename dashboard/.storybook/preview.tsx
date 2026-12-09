@@ -4,7 +4,6 @@ import type { Preview } from "@storybook/nextjs-vite";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import { MotionConfig } from "framer-motion";
-import localFont from "next/font/local";
 import React from "react";
 import { SWRConfig } from "swr";
 import DialogProvider from "@/contexts/DialogProvider";
@@ -12,11 +11,6 @@ import { ThemeProvider } from "@/contexts/ThemeProvider";
 import { setApiOverrides } from "./mocks/api";
 
 dayjs.extend(relativeTime);
-
-const inter = localFont({
-  src: "../src/assets/fonts/Inter.ttf",
-  display: "block",
-});
 
 /* ThemeProvider reads the theme from localStorage, the same as the app,
    so the toolbar writes it there and the html class is set before render
@@ -39,7 +33,7 @@ const withTheme = (
   localStorage.setItem("netbirdy-theme", theme);
   document.documentElement.classList.toggle("dark", theme === "dark");
   document.documentElement.style.colorScheme = theme;
-  document.body.className = inter.className;
+  document.body.className = "";
   return (
     // A fresh SWR cache per story, so per-story API overrides aren't
     // shadowed by data another story already loaded.

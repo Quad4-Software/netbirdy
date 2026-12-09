@@ -1,5 +1,5 @@
-import Badge, { BadgeVariants } from "@components/Badge";
 import FullTooltip from "@components/FullTooltip";
+import { cn } from "@utils/helpers";
 import { Shield, ShieldAlert, ShieldCheck } from "lucide-react";
 import * as React from "react";
 import { Peer } from "@/interfaces/Peer";
@@ -12,7 +12,7 @@ import {
 
 type Props = {
   peer: Peer;
-  size?: BadgeVariants["size"];
+  size?: "default" | "xs";
   showClassical?: boolean;
   className?: string;
 };
@@ -98,18 +98,16 @@ function labelForKind(kind: PQProtectionKind): string {
   }
 }
 
-function variantForKind(kind: PQProtectionKind): BadgeVariants["variant"] {
+function toneForKind(kind: PQProtectionKind): string {
   switch (kind) {
     case "require":
-      return "green";
+      return "text-green-500 dark:text-green-400";
     case "auto":
-      return "netbirdy";
+      return "text-netbirdy-500";
     case "rosenpass":
-    case "classical":
-    case "none":
-      return "gray";
+      return "text-nb-gray-300";
     default:
-      return "gray";
+      return "text-nb-gray-400";
   }
 }
 
@@ -141,20 +139,23 @@ export function PQProtectionBadge({
     return null;
   }
 
-  const iconSize = size === "xs" ? 10 : 12;
+  const compact = size === "xs";
   const displayKind =
     peerShowsClassicalPQLabel(kind) && showClassical ? "classical" : kind;
 
   return (
     <FullTooltip content={tooltipForKind(kind, peer)} delayDuration={200}>
-      <Badge
-        variant={variantForKind(displayKind)}
-        size={size}
-        className={className}
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center gap-1 font-medium leading-none",
+          compact ? "text-[11px]" : "text-xs",
+          toneForKind(displayKind),
+          className,
+        )}
       >
-        {iconForKind(displayKind, iconSize)}
+        {iconForKind(displayKind, compact ? 13 : 14)}
         {labelForKind(displayKind)}
-      </Badge>
+      </span>
     </FullTooltip>
   );
 }

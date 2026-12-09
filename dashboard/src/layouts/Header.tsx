@@ -6,7 +6,7 @@ import HelpAndSupportButton from "@components/ui/HelpAndSupportButton";
 import UserDropdown from "@components/ui/UserDropdown";
 import { cn } from "@utils/helpers";
 import { useGuardedRouter } from "@utils/navigation-guard";
-import { MenuIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { MenuIcon } from "lucide-react";
 import React from "react";
 import { useApplicationContext } from "@/contexts/ApplicationProvider";
 import { usePermissions } from "@/contexts/PermissionsProvider";
@@ -27,7 +27,6 @@ export default function NavbarWithDropdown() {
           height: headerHeight + bannerHeight,
         }}
       >
-        
         <div
           className={cn(
             "bg-white px-2 py-3 dark:border-gray-700 dark:bg-nb-gray backdrop-blur-lg sm:px-6",
@@ -58,18 +57,27 @@ export default function NavbarWithDropdown() {
             >
               <NetBirdLogo />
             </button>
-            <ToggleCollapsableNavigationButton />
           </div>
 
           <div className="flex md:order-2 gap-5 items-center">
             <button
               type="button"
-              onClick={() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, shiftKey: true }))}
+              onClick={() =>
+                document.dispatchEvent(
+                  new KeyboardEvent("keydown", {
+                    key: "k",
+                    ctrlKey: true,
+                    shiftKey: true,
+                  }),
+                )
+              }
               aria-label="Command palette"
               className="hidden md:flex items-center gap-2 rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-500 hover:bg-neutral-100 dark:border-nb-gray-700 dark:text-nb-gray-400 dark:hover:bg-nb-gray-800"
             >
               Search
-              <kbd className="rounded border border-neutral-300 px-1 font-mono text-[10px] dark:border-nb-gray-600">Ctrl+Shift+K</kbd>
+              <kbd className="rounded border border-neutral-300 px-1 font-mono text-[10px] dark:border-nb-gray-600">
+                Ctrl+Shift+K
+              </kbd>
             </button>
             <HelpAndSupportButton />
             <UserDropdown />
@@ -84,27 +92,3 @@ export default function NavbarWithDropdown() {
     </>
   );
 }
-
-const ToggleCollapsableNavigationButton = () => {
-  const { isRestricted } = usePermissions();
-  const { toggleNavigation, isNavigationCollapsed } = useApplicationContext();
-
-  return (
-    !isRestricted && (
-      <button
-        onClick={toggleNavigation}
-        data-navbar-colappse-toggle
-        className={cn(
-          "h-10 w-10 hover:text-white flex items-center justify-center text-nb-gray-300 transition-all ml-2",
-          "hidden md:block",
-        )}
-      >
-        {isNavigationCollapsed ? (
-          <PanelLeftOpenIcon size={16} />
-        ) : (
-          <PanelLeftCloseIcon size={16} />
-        )}
-      </button>
-    )
-  );
-};

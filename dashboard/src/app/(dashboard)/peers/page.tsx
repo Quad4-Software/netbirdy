@@ -1,16 +1,13 @@
 "use client";
 
-import Breadcrumbs from "@components/Breadcrumbs";
 import InlineLink from "@components/InlineLink";
 import Paragraph from "@components/Paragraph";
 import SkeletonTable from "@components/skeletons/SkeletonTable";
 import FullScreenLoading from "@components/ui/FullScreenLoading";
 import { usePortalElement } from "@hooks/usePortalElement";
-import * as bypass from "@utils/bypass";
 import { ExternalLinkIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { lazy, Suspense, useMemo } from "react";
-import PeerIcon from "@/assets/icons/PeerIcon";
 import PeersProvider, { usePeers } from "@/contexts/PeersProvider";
 import { usePermissions } from "@/contexts/PermissionsProvider";
 import { useUsers } from "@/contexts/UsersProvider";
@@ -89,26 +86,10 @@ function PeersView() {
 
   return (
     <>
-      <div className={"p-default py-6"}>
-        <Breadcrumbs>
-          <Breadcrumbs.Item
-            href={"/peers"}
-            label={"Peers"}
-            icon={<PeerIcon size={13} />}
-            active
-          />
-        </Breadcrumbs>
-        <h1 ref={headingRef}>Peers</h1>
-        <Paragraph>
-            User devices and headless machines, such as servers and autonomous agents, connected to your network.{" "}
-          <InlineLink
-            href={docsLink("https://docs.netbird.io/how-to/add-machines-to-your-network")}
-            target={"_blank"}
-          >
-            Learn more
-            <ExternalLinkIcon size={12} />
-          </InlineLink>
-        </Paragraph>
+      <div className={"p-default pt-5 pb-1"}>
+        <h1 ref={headingRef} className={"my-0"}>
+          Peers
+        </h1>
       </div>
       <Suspense fallback={<SkeletonTable />}>
         <PeersTable
@@ -133,7 +114,9 @@ function PeersBlockedView() {
           After that you should be connected. If you have further questions
           check out our{" "}
           <InlineLink
-            href={docsLink("https://docs.netbird.io/how-to/getting-started#installation")}
+            href={docsLink(
+              "https://docs.netbird.io/how-to/getting-started#installation",
+            )}
             target={"_blank"}
           >
             Installation Guide

@@ -14,17 +14,23 @@ type StatProps = {
 
 function SummaryStat({ label, value, valueClassName }: Readonly<StatProps>) {
   return (
-    <span className={"inline-flex items-baseline gap-1.5 text-xs"}>
-      <span className={"text-nb-gray-400 whitespace-nowrap"}>{label}</span>
-      <span
+    <div
+      className={
+        "min-w-0 rounded-lg border border-nb-gray-900/80 bg-nb-gray-940/80 px-3 py-2.5"
+      }
+    >
+      <div className={"truncate text-[11px] font-medium text-nb-gray-400"}>
+        {label}
+      </div>
+      <div
         className={cn(
-          "font-medium text-nb-gray-200 tabular-nums",
+          "mt-0.5 text-lg font-medium leading-none tabular-nums tracking-tight text-nb-gray-100",
           valueClassName,
         )}
       >
         {value}
-      </span>
-    </span>
+      </div>
+    </div>
   );
 }
 
@@ -32,7 +38,7 @@ export function PeersSummaryStrip({ counts, className }: Readonly<Props>) {
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-4 gap-y-2 px-1 pb-3",
+        "mt-4 grid w-full grid-cols-2 gap-2 px-4 pb-1 sm:grid-cols-3 sm:px-6 md:px-8 lg:grid-cols-4 xl:grid-cols-7",
         className,
       )}
       data-testid={"peers-summary-strip"}

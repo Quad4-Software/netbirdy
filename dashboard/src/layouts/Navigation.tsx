@@ -4,6 +4,7 @@ import { ScrollArea } from "@components/ScrollArea";
 import { SmallBadge } from "@components/ui/SmallBadge";
 import { cn } from "@utils/helpers";
 import { isNetBirdCloud } from "@utils/netbirdy";
+import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import * as React from "react";
 import AccessControlIcon from "@/assets/icons/AccessControlIcon";
 import ActivityIcon from "@/assets/icons/ActivityIcon";
@@ -142,18 +143,7 @@ export default function Navigation({
 
                 <SidebarItem
                   icon={<ReverseProxyIcon size={16} />}
-                  labelClassName={"pr-0"}
-                  label={
-                    <div className={"flex items-center gap-2"}>
-                      Reverse Proxy
-                      <SmallBadge
-                        text={"Beta"}
-                        variant={"sky"}
-                        className={"text-[8px] leading-none py-[3px] px-[5px]"}
-                        textClassName={"top-0"}
-                      />
-                    </div>
-                  }
+                  label={"Reverse Proxy"}
                   href={"/reverse-proxy"}
                   collapsible
                   exactPathMatch={false}
@@ -360,7 +350,10 @@ export default function Navigation({
               </SidebarItemGroup>
             </div>
 
-            <NavigationVersionInfo />
+            <div className={"mt-auto"}>
+              <NavigationVersionInfo />
+              <CollapseNavigationButton />
+            </div>
           </div>
         </ScrollArea>
       </div>
@@ -380,6 +373,52 @@ export function SidebarItemGroup({ children }: SidebarItemGroupProps) {
       }
     >
       {children}
+    </div>
+  );
+}
+
+function CollapseNavigationButton() {
+  const { isRestricted } = usePermissions();
+  const { toggleNavigation, isNavigationCollapsed, mobileNavOpen } =
+    useApplicationContext();
+
+  if (isRestricted) return null;
+
+  const collapsed = isNavigationCollapsed && !mobileNavOpen;
+
+  return (
+    <div
+      className={cn(
+        "flex px-3 pb-3",
+        collapsed ? "md:justify-center md:px-2" : "justify-end",
+      )}
+    >
+      <button
+        type="button"
+        onClick={toggleNavigation}
+        data-navbar-colappse-toggle
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        className={cn(
+          "hidden h-9 items-center gap-2 rounded-lg text-[.87rem] text-nb-gray-400 transition-all hover:bg-white/5 hover:text-white md:flex",
+          collapsed
+            ? "w-9 justify-center px-0 group-hover/navigation:w-auto group-hover/navigation:justify-start group-hover/navigation:px-3"
+            : "px-3",
+        )}
+      >
+        {collapsed ? (
+          <PanelLeftOpenIcon size={16} className={"shrink-0"} />
+        ) : (
+          <PanelLeftCloseIcon size={16} className={"shrink-0"} />
+        )}
+        <span
+          className={cn(
+            "whitespace-nowrap",
+            collapsed && "hidden group-hover/navigation:inline",
+          )}
+        >
+          Collapse
+        </span>
+      </button>
     </div>
   );
 }
