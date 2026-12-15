@@ -65,7 +65,12 @@ type Config struct {
 	DisableVNCApproval            bool   `json:"disableVncApproval"`
 	RosenpassEnabled              bool   `json:"rosenpassEnabled"`
 	RosenpassPermissive           bool   `json:"rosenpassPermissive"`
+<<<<<<< HEAD
 	PQPSKMode                     string `json:"pqPskMode"`
+=======
+	MLKEMEnabled                  bool   `json:"pqMlkemEnabled"`
+	MLKEMStrict                   bool   `json:"pqMlkemStrict"`
+>>>>>>> upstream/v0.85.1
 	DisableNotifications          bool   `json:"disableNotifications"`
 	BlockInbound                  bool   `json:"blockInbound"`
 	NetworkMonitor                bool   `json:"networkMonitor"`
@@ -98,7 +103,12 @@ type SetConfigParams struct {
 	DisableVNCApproval            *bool   `json:"disableVncApproval,omitempty"`
 	RosenpassEnabled              *bool   `json:"rosenpassEnabled,omitempty"`
 	RosenpassPermissive           *bool   `json:"rosenpassPermissive,omitempty"`
+<<<<<<< HEAD
 	PQPSKMode                     *string `json:"pqPskMode,omitempty"`
+=======
+	MLKEMEnabled                  *bool   `json:"pqMlkemEnabled,omitempty"`
+	MLKEMStrict                   *bool   `json:"pqMlkemStrict,omitempty"`
+>>>>>>> upstream/v0.85.1
 	DisableNotifications          *bool   `json:"disableNotifications,omitempty"`
 	BlockInbound                  *bool   `json:"blockInbound,omitempty"`
 	NetworkMonitor                *bool   `json:"networkMonitor,omitempty"`
@@ -166,7 +176,12 @@ func (s *Settings) GetConfig(ctx context.Context, p ConfigParams) (Config, error
 		DisableVNCApproval:            resp.GetDisableVNCApproval(),
 		RosenpassEnabled:              resp.GetRosenpassEnabled(),
 		RosenpassPermissive:           resp.GetRosenpassPermissive(),
+<<<<<<< HEAD
 		PQPSKMode:                     resp.GetPqPskMode(),
+=======
+		MLKEMEnabled:                  resp.GetPqMlkemEnabled(),
+		MLKEMStrict:                   resp.GetPqMlkemStrict(),
+>>>>>>> upstream/v0.85.1
 		DisableNotifications:          resp.GetDisableNotifications(),
 		BlockInbound:                  resp.GetBlockInbound(),
 		NetworkMonitor:                resp.GetNetworkMonitor(),
@@ -215,6 +230,8 @@ func (s *Settings) setConfig(ctx context.Context, p SetConfigParams) (SaveOutcom
 		RosenpassEnabled:              p.RosenpassEnabled,
 		PqPskMode:                     p.PQPSKMode,
 		RosenpassPermissive:           p.RosenpassPermissive,
+		PqMlkemEnabled:                p.MLKEMEnabled,
+		PqMlkemStrict:                 p.MLKEMStrict,
 		DisableNotifications:          p.DisableNotifications,
 		BlockInbound:                  p.BlockInbound,
 		NetworkMonitor:                p.NetworkMonitor,
@@ -426,6 +443,8 @@ var mdmRequestFields = map[string]func(*proto.SetConfigRequest){
 	mdm.KeyRosenpassEnabled:              func(r *proto.SetConfigRequest) { r.RosenpassEnabled = nil },
 	mdm.KeyPQPSKMode:                     func(r *proto.SetConfigRequest) { r.PqPskMode = nil },
 	mdm.KeyRosenpassPermissive:           func(r *proto.SetConfigRequest) { r.RosenpassPermissive = nil },
+	mdm.KeyMLKEMEnabled:                  func(r *proto.SetConfigRequest) { r.PqMlkemEnabled = nil },
+	mdm.KeyMLKEMStrict:                   func(r *proto.SetConfigRequest) { r.PqMlkemStrict = nil },
 	mdm.KeyDisableClientRoutes:           func(r *proto.SetConfigRequest) { r.DisableClientRoutes = nil },
 	mdm.KeyDisableServerRoutes:           func(r *proto.SetConfigRequest) { r.DisableServerRoutes = nil },
 	mdm.KeyAllowServerSSH:                func(r *proto.SetConfigRequest) { r.ServerSSHAllowed = nil },
@@ -487,6 +506,12 @@ func applyMDMRestrictions(mdm *MDMFields, cfgResp *proto.GetConfigResponse) {
 	if _, ok := set["allowServerSSH"]; ok {
 		allowed := cfgResp.GetServerSSHAllowed()
 		mdm.AllowServerSSH = &allowed
+	}
+	if _, ok := set["mlkemEnabled"]; ok {
+		mdm.MLKEMForcedOn = cfgResp.GetPqMlkemEnabled()
+	}
+	if _, ok := set["rosenpassEnabled"]; ok {
+		mdm.RosenpassForcedOn = cfgResp.GetRosenpassEnabled()
 	}
 	if _, ok := set["allowServerVNC"]; ok {
 		allowed := cfgResp.GetServerVNCAllowed()

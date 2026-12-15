@@ -311,12 +311,15 @@ func isPrivilegedOrUnknown(account *user.User) bool {
 		return err != nil || uid == 0 || account.Username == "root"
 	}
 	return getWindowsAccountPrivilegedOrUnknown(account)
+<<<<<<< HEAD
 }
 
 // isPrivilegedUser reports whether a resolved account is privileged. On Unix any
 // account with UID 0 counts, whatever its name.
 func isPrivilegedUser(u *user.User) bool {
 	return u == nil || isPrivilegedOrUnknown(u)
+=======
+>>>>>>> upstream/v0.85.1
 }
 
 // isCurrentProcessPrivileged checks if the current process is running with elevated privileges.

@@ -14,5 +14,5 @@ SIL Open Font License. See `NOTICE.md` for the full credits.
 
 ## Trademarks
 
-NetBird is a trademark of its owner. NetBirdy is an independent fork.
-Do not present a NetBirdy build as NetBird.
+NetBirdy is a trademark of its owner. NetBirdy is an independent fork.
+Do not present a NetBirdy build as NetBirdy.

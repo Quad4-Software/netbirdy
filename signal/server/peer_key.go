@@ -19,7 +19,11 @@ var errInvalidPeerKey = status.Error(codes.InvalidArgument, "invalid peer key")
 // validatePeerKey accepts only the canonical standard base64 encoding of a
 // 32-byte public key. Peer keys name dispatcher subjects, so they are checked
 // before any publish or subscribe. The decoder skips CR and LF and tolerates
+<<<<<<< HEAD
 // non-zero trailing bits, requiring the key to re-encode to the same string
+=======
+// non-zero trailing bits; requiring the key to re-encode to the same string
+>>>>>>> upstream/v0.85.1
 // refuses those, so one key has exactly one accepted spelling.
 func validatePeerKey(key string) error {
 	if len(key) != peerKeyEncodedLen {

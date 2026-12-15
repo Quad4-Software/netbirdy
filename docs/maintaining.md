@@ -3,7 +3,7 @@
 NetBirdy is a fork of `github.com/netbirdio/netbird`. The dashboard is
 vendored as a subtree under `dashboard/`.
 
-## Syncing with NetBird
+## Syncing with NetBirdy
 
 Run:
 
@@ -22,7 +22,7 @@ git subtree pull --prefix dashboard \
   https://github.com/netbirdio/netbird-dashboard.git <tag> --squash
 ```
 
-The weekly `upstream-sync` workflow can prepare the same branch when NetBird
+The weekly `upstream-sync` workflow can prepare the same branch when NetBirdy
 publishes a new tag.
 
 ## Rebrand rules

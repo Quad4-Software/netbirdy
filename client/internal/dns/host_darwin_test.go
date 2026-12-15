@@ -389,7 +389,7 @@ func TestParseSystemDNSSettings(t *testing.T) {
 		},
 		{
 			// a DHCP server can send "." (the DNS root) as its domain name, used as a
-			// match domain for NetBird-Local it would catch every lookup
+			// match domain for NetBirdy-Local it would catch every lookup
 			name: "root_domain_skipped",
 			output: `<dictionary> {
   DomainName : .
